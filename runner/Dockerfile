@@ -18,7 +18,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # Paquetes de Ubuntu: PHP 8.3 con las extensiones de Laravel, MariaDB, utilidades y ShellCheck.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates curl git jq unzip zip rsync xz-utils gnupg python3 python3-venv \
+      ca-certificates curl git jq unzip zip rsync xz-utils gnupg libatomic1 python3 python3-venv \
       php8.3-cli php8.3-mbstring php8.3-intl php8.3-mysql php8.3-sqlite3 php8.3-gd php8.3-zip \
       php8.3-xml php8.3-curl php8.3-bcmath \
       mariadb-server mariadb-client shellcheck minisign \
