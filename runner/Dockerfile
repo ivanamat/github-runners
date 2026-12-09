@@ -25,8 +25,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Node.js (tarball oficial verificado con SHASUMS256.txt).
-RUN cd /tmp \
- && file="node-v${NODE_VERSION}-linux-x64.tar.xz" \
+WORKDIR /tmp
+RUN file="node-v${NODE_VERSION}-linux-x64.tar.xz" \
  && curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/${file}" \
  && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt" | grep " ${file}\$" | sha256sum -c - \
  && tar -xJf "$file" -C /usr/local --strip-components=1 --no-same-owner \
@@ -38,8 +38,7 @@ RUN curl -fsSL "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.ph
  && chmod 755 /usr/local/bin/composer && composer --version
 
 # gitleaks y Trivy (binarios oficiales verificados con sus checksums).
-RUN cd /tmp \
- && f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+RUN f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
  && curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${f}" \
  && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " ${f}\$" | sha256sum -c - \
  && tar -xzf "$f" -C /usr/local/bin gitleaks && rm "$f" \

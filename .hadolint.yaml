@@ -1,0 +1,5 @@
+# DL3008 (fijar versiones de apt): se ignora a propósito (R-04). Ubuntu retira las versiones antiguas
+# al publicar parches de seguridad; fijarlas rompería las compilaciones y dejaría fuera esos parches.
+# La reproducibilidad la dan la imagen base fijada por digest y las herramientas con versión y suma.
+ignored:
+  - DL3008
