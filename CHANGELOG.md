@@ -5,6 +5,20 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Vulnerabilidades críticas en la imagen del runner: gitleaks se compila con un Go actual y se
+  elimina el `npm` interno del Node 20 del runner, que no se usa.
+
+### Added
+
+- El CI analiza las dos imágenes con Trivy antes de publicar ninguna versión.
+
+### Notas
+
+- Primera versión con la imagen `github-runner` publicada: en 0.1.0, 0.1.1 y 0.1.2 solo se
+  publicó el autoescalador.
+
 ## [0.1.2] - 2026-12-09
 
 ### Fixed
@@ -13,8 +27,6 @@ y versiones [SemVer](https://semver.org/lang/es/).
   `SUDO_FORCE_REMOVE=yes`.
 - La imagen `github-runner-autoscaler` 0.1.0 y 0.1.1 no arrancaba: `/app` quedaba sin permiso de
   acceso.
-- Vulnerabilidades críticas en la imagen del runner: gitleaks se compila con un Go actual y se
-  elimina el `npm` interno del Node 20 del runner, que no se usa.
 
 ### Added
 
