@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-09
+
 ### Fixed
 
 - El autoescalador se detenía al descargar la imagen del runner: la respuesta de Docker es un flujo
