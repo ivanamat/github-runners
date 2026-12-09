@@ -17,6 +17,7 @@ ARG COMPOSER_VERSION=2.11.4
 ARG TRIVY_VERSION=0.77.0
 ARG SEMGREP_VERSION=1.188.0
 ARG PLAYWRIGHT_VERSION=1.65.2
+ARG GH_VERSION=2.106.1
 
 USER root
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -44,6 +45,12 @@ RUN file="node-v${NODE_VERSION}-linux-x64.tar.xz" \
 RUN curl -fsSL "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.phar" -o /usr/local/bin/composer \
  && echo "$(curl -fsSL "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.phar.sha256sum" | cut -d' ' -f1)  /usr/local/bin/composer" | sha256sum -c - \
  && chmod 755 /usr/local/bin/composer && composer --version
+
+# GitHub CLI (releases, artefactos y API desde los jobs), verificado con su checksum.
+RUN f="gh_${GH_VERSION}_linux_amd64.tar.gz" \
+ && curl -fsSLO "https://github.com/cli/cli/releases/download/v${GH_VERSION}/${f}" \
+ && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_checksums.txt" | grep " ${f}$" | sha256sum -c - \
+ && tar -xzf "$f" --strip-components=2 -C /usr/local/bin "gh_${GH_VERSION}_linux_amd64/bin/gh" && rm "$f"
 
 # Trivy (binario oficial verificado con su checksum) y gitleaks (compilado arriba).
 RUN f="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \

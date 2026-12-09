@@ -99,7 +99,7 @@ jobs:
             id -un | grep -qx runner
             php -v | head -1; composer --version; node --version; npm --version
             mariadbd --version; trivy --version | head -1; gitleaks version
-            semgrep --version; shellcheck --version | head -2; minisign -v
+            semgrep --version; shellcheck --version | head -2; minisign -v; gh --version | head -1
             test -x "$CHROME_PATH" && echo "chromium ok"
             ! command -v sudo
             export RUNNER_TEMP=$(mktemp -d); start-mariadb

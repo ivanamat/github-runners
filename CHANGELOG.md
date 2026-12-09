@@ -5,6 +5,10 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- GitHub CLI (`gh`) 2.106.1 en la imagen del runner, para los jobs que publican releases.
+
 ## [0.1.4] - 2026-12-09
 
 ### Fixed
