@@ -5,6 +5,11 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- El autoescalador se detenía al descargar la imagen del runner: la respuesta de Docker es un flujo
+  de líneas JSON. Ahora se lee línea a línea y los errores de descarga se detectan.
+
 ## [0.1.3] - 2026-12-09
 
 ### Fixed

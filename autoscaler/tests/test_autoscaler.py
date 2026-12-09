@@ -109,6 +109,25 @@ class TickTest(unittest.TestCase):
         self.assertEqual(gh.deleted, [(repo, 1)])
 
 
+class ImageTest(unittest.TestCase):
+    def test_split_tag(self):
+        self.assertEqual(a.split_image("ghcr.io/ivanamat/github-runner:0.1.3"), ("ghcr.io/ivanamat/github-runner", "0.1.3"))
+
+    def test_split_digest(self):
+        self.assertEqual(a.split_image("ghcr.io/x/y:1.0.0@sha256:abc"), ("ghcr.io/x/y", "sha256:abc"))
+
+    def test_split_registry_port(self):
+        self.assertEqual(a.split_image("reg:5000/x/y"), ("reg:5000/x/y", "latest"))
+
+    def test_pull_reads_progress_stream_and_reports_errors(self):
+        d = a.Docker(cfg())
+        d.call = lambda *args, **kw: b'{"status":"Pulling"}\n{"status":"Done"}\n'
+        d.pull("ghcr.io/x/y:1.0.0")
+        d.call = lambda *args, **kw: b'{"status":"Pulling"}\n{"error":"denied"}\n'
+        with self.assertRaises(a.HttpError):
+            d.pull("ghcr.io/x/y:1.0.0")
+
+
 class ConfigTest(unittest.TestCase):
     def env(self, **kw):
         tok = tempfile.NamedTemporaryFile("w", delete=False)

@@ -89,15 +89,17 @@ class HttpError(Exception):
         self.status = status
 
 
-def _request(method: str, url: str, headers: dict, body=None, timeout: int = 30):
+def _request(method: str, url: str, headers: dict, body=None, timeout: int = 30, raw: bool = False):
     data = None if body is None else json.dumps(body).encode()
     if data is not None:
         headers = {**headers, "Content-Type": "application/json"}
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read()
-            return json.loads(raw) if raw.strip() else None
+            payload = resp.read()
+            if raw:
+                return payload
+            return json.loads(payload) if payload.strip() else None
     except urllib.error.HTTPError as exc:
         raise HttpError(exc.code, exc.read().decode(errors="replace")) from None
 
@@ -141,8 +143,8 @@ class Docker:
     def __init__(self, cfg: Config):
         self.base = cfg.docker_host.rstrip("/")
 
-    def call(self, method: str, path: str, body=None, timeout: int = 60):
-        return _request(method, self.base + path, {"User-Agent": "amat-autoscaler"}, body, timeout)
+    def call(self, method: str, path: str, body=None, timeout: int = 60, raw: bool = False):
+        return _request(method, self.base + path, {"User-Agent": "amat-autoscaler"}, body, timeout, raw)
 
     def runner_containers(self) -> list[dict]:
         flt = urllib.parse.quote(json.dumps({"label": [f"{LABEL}=1"]}))
@@ -160,9 +162,14 @@ class Docker:
         LOG.info("Red %s creada", name)
 
     def pull(self, image: str) -> None:
-        ref, _, tag = image.rpartition(":") if "@" not in image else (image.split("@")[0], "", image.split("@")[1])
-        query = urllib.parse.urlencode({"fromImage": ref or image, "tag": tag})
-        self.call("POST", f"/images/create?{query}", timeout=1800)
+        """Descarga la imagen. Docker responde con un flujo de líneas JSON de progreso; un error llega
+        como una línea con «error» aunque el código HTTP sea 200."""
+        ref, tag = split_image(image)
+        query = urllib.parse.urlencode({"fromImage": ref, "tag": tag})
+        stream = self.call("POST", f"/images/create?{query}", timeout=3600, raw=True)
+        for line in stream.decode(errors="replace").splitlines():
+            if line.strip() and "error" in (msg := json.loads(line)):
+                raise HttpError(500, str(msg["error"]))
 
     def run_runner(self, cfg: Config, repo: str, name: str, jit: str) -> str:
         body = {
@@ -195,6 +202,15 @@ class Docker:
 
 
 # --- Lógica ---------------------------------------------------------------------------------------------
+
+def split_image(image: str) -> tuple[str, str]:
+    """«repo:tag» o «repo@sha256:…» → (repo, tag o digest) para la API de Docker."""
+    if "@" in image:
+        ref, digest = image.split("@", 1)
+        return ref.rsplit(":", 1)[0] if ":" in ref.rsplit("/", 1)[-1] else ref, digest
+    ref, _, tag = image.rpartition(":")
+    return (ref, tag) if ref and "/" not in tag else (image, "latest")
+
 
 def runner_name(repo: str) -> str:
     short = re.sub(r"[^a-z0-9-]", "-", repo.split("/")[1].lower())[:30].strip("-")
@@ -268,6 +284,7 @@ def main() -> None:
     docker.ensure_network(cfg.network)
     LOG.info("Descargando %s…", cfg.runner_image)
     docker.pull(cfg.runner_image)
+    LOG.info("Imagen lista")
     scaler = Autoscaler(cfg, gh, docker)
     stop = False
 
@@ -281,7 +298,7 @@ def main() -> None:
     while not stop:
         try:
             scaler.tick()
-        except (HttpError, urllib.error.URLError, OSError, KeyError) as exc:
+        except (HttpError, urllib.error.URLError, OSError, KeyError, ValueError) as exc:
             LOG.error("Error en el ciclo: %s", exc)
         for _ in range(cfg.poll_seconds):
             if stop:
