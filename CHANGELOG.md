@@ -5,6 +5,15 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- La imagen `github-runner` no se construía: la desinstalación de `sudo` necesita
+  `SUDO_FORCE_REMOVE=yes`.
+
+### Added
+
+- El CI construye las dos imágenes y las prueba antes de publicar ninguna versión.
+
 ## [0.1.1] - 2026-12-09
 
 ### Fixed

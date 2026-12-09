@@ -58,7 +58,12 @@ RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium \
  && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
 
 # Sin sudo: los jobs no pueden ser root dentro del contenedor (R-05).
-RUN rm -f /etc/sudoers.d/* && apt-get purge -y sudo && apt-get autoremove -y
+# SUDO_FORCE_REMOVE: el script de desinstalación de sudo se niega si root no tiene contraseña.
+RUN rm -f /etc/sudoers.d/* \
+ && SUDO_FORCE_REMOVE=yes apt-get purge -y sudo \
+ && apt-get autoremove -y \
+ && rm -rf /var/lib/apt/lists/* \
+ && if command -v sudo; then echo "sudo sigue instalado" >&2; exit 1; fi
 
 COPY start-mariadb /usr/local/bin/start-mariadb
 RUN chmod 755 /usr/local/bin/start-mariadb

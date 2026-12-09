@@ -68,3 +68,43 @@ jobs:
           grep " $file\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum -c -
           tar -xzf "$file" trivy
           ./trivy fs --scanners misconfig,secret --severity HIGH,CRITICAL --exit-code 1 --skip-dirs node_modules .
+
+  images:
+    name: Construir ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - image: github-runner
+            context: runner
+          - image: github-runner-autoscaler
+            context: autoscaler
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          load: true
+          tags: ci/${{ matrix.image }}:test
+      - name: Prueba de humo del runner
+        if: matrix.image == 'github-runner'
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint bash ci/github-runner:test -euo pipefail -c '
+            id -un | grep -qx runner
+            php -v | head -1; composer --version; node --version; npm --version
+            mariadbd --version; trivy --version | head -1; gitleaks version
+            semgrep --version; shellcheck --version | head -2; minisign -v
+            test -x "$CHROME_PATH" && echo "chromium ok"
+            ! command -v sudo
+            export RUNNER_TEMP=$(mktemp -d); start-mariadb
+            mariadb -h 127.0.0.1 -u tech -ptech tech_test -e "select 1" >/dev/null && echo "mariadb ok"'
+      - name: Prueba de humo del autoescalador
+        if: matrix.image == 'github-runner-autoscaler'
+        run: |
+          out=$(docker run --rm -e REPOS=x ci/github-runner-autoscaler:test 2>&1 || true)
+          echo "$out"; grep -q "REPOS debe ser" <<<"$out"
