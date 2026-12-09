@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
 ### Fixed
 
 - La imagen `github-runner` no se construía: faltaba `libatomic1`, que necesita Node.js 26.
