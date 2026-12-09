@@ -13,6 +13,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
   `SUDO_FORCE_REMOVE=yes`.
 - La imagen `github-runner-autoscaler` 0.1.0 y 0.1.1 no arrancaba: `/app` quedaba sin permiso de
   acceso.
+- Vulnerabilidades críticas en la imagen del runner: gitleaks se compila con un Go actual y se
+  elimina el `npm` interno del Node 20 del runner, que no se usa.
 
 ### Added
 

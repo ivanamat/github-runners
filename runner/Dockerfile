@@ -1,3 +1,11 @@
+# gitleaks compilado desde su código con un Go actual: el binario oficial 8.30.1 usa Go 1.24.11, que
+# tiene una vulnerabilidad crítica en crypto/tls (CVE-2025-68121). La base de datos de sumas de Go
+# (sum.golang.org) verifica el código descargado.
+FROM golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001 AS gitleaks
+RUN CGO_ENABLED=0 GOTOOLCHAIN=local go install -trimpath \
+      -ldflags "-s -w -X=github.com/zricethezav/gitleaks/v8/version.Version=v${GITLEAKS_VERSION}" \
+      "github.com/zricethezav/gitleaks/v8@v${GITLEAKS_VERSION}"
+
 # Imagen del runner efímero de GitHub Actions (R-03, R-04).
 # Base: imagen oficial de GitHub (Ubuntu 24.04, usuario «runner»), fijada por digest.
 # Herramientas preinstaladas para no instalar nada durante los jobs (y sin sudo: R-05).
@@ -5,7 +13,6 @@ FROM ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e5092
 
 ARG NODE_VERSION=26.15.0
 ARG COMPOSER_VERSION=2.11.4
-ARG GITLEAKS_VERSION=8.30.1
 ARG TRIVY_VERSION=0.77.0
 ARG SEMGREP_VERSION=1.188.0
 ARG PLAYWRIGHT_VERSION=1.65.2
@@ -37,15 +44,17 @@ RUN curl -fsSL "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.ph
  && echo "$(curl -fsSL "https://getcomposer.org/download/${COMPOSER_VERSION}/composer.phar.sha256sum" | cut -d' ' -f1)  /usr/local/bin/composer" | sha256sum -c - \
  && chmod 755 /usr/local/bin/composer && composer --version
 
-# gitleaks y Trivy (binarios oficiales verificados con sus checksums).
-RUN f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
- && curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${f}" \
- && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " ${f}\$" | sha256sum -c - \
- && tar -xzf "$f" -C /usr/local/bin gitleaks && rm "$f" \
- && f="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+# Trivy (binario oficial verificado con su checksum) y gitleaks (compilado arriba).
+RUN f="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
  && curl -fsSLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${f}" \
  && curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_checksums.txt" | grep " ${f}\$" | sha256sum -c - \
  && tar -xzf "$f" -C /usr/local/bin trivy && rm "$f"
+COPY --from=gitleaks /go/bin/gitleaks /usr/local/bin/gitleaks
+
+# El Node 20 interno del runner solo se usa para ejecutar acciones; su npm, nunca. Se elimina porque
+# arrastra dependencias vulnerables (cross-spawn, tar).
+RUN rm -rf /home/runner/externals/node*/lib/node_modules/npm /home/runner/externals/node*/lib/node_modules/corepack \
+      /home/runner/externals/node*/bin/npm /home/runner/externals/node*/bin/npx /home/runner/externals/node*/bin/corepack
 
 # Semgrep en su propio entorno virtual, con versión fija.
 RUN python3 -m venv /opt/semgrep \

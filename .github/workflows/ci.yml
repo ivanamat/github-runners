@@ -104,6 +104,17 @@ jobs:
             ! command -v sudo
             export RUNNER_TEMP=$(mktemp -d); start-mariadb
             mariadb -h 127.0.0.1 -u tech -ptech tech_test -e "select 1" >/dev/null && echo "mariadb ok"'
+      - name: Trivy (vulnerabilidades críticas con corrección disponible)
+        env:
+          IMAGE: ci/${{ matrix.image }}:test
+        run: |
+          set -euo pipefail
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          file="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSLO "$base/$file" && curl -fsSLO "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep " $file\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$file" trivy
+          ./trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"
       - name: Prueba de humo del autoescalador
         if: matrix.image == 'github-runner-autoscaler'
         run: |
