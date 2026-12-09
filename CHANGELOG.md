@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 ### Added
 
 - Imagen `github-runner`: runner efímero oficial de GitHub con PHP 8.3, Composer, Node.js, MariaDB,
