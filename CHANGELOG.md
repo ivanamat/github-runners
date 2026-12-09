@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-09
+
 ### Fixed
 
 - La imagen `github-runner` no se construía: la desinstalación de `sudo` necesita
