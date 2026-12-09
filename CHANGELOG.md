@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-09
+
 ### Added
 
 - Probado en producción: el stack `github-runner` ejecuta los jobs de `tech.ivanamat.es` y deja de
