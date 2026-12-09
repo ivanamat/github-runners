@@ -9,6 +9,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 - La imagen `github-runner` no se construía: la desinstalación de `sudo` necesita
   `SUDO_FORCE_REMOVE=yes`.
+- La imagen `github-runner-autoscaler` 0.1.0 y 0.1.1 no arrancaba: `/app` quedaba sin permiso de
+  acceso.
 
 ### Added
 
