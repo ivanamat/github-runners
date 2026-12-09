@@ -7,6 +7,9 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ### Added
 
+- Probado en producción: el stack `github-runner` ejecuta los jobs de `tech.ivanamat.es` y deja de
+  consumir minutos de GitHub.
+
 - GitHub CLI (`gh`) 2.106.1 en la imagen del runner, para los jobs que publican releases.
 
 ## [0.1.4] - 2026-12-09
