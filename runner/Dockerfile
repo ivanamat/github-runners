@@ -2,6 +2,7 @@
 # tiene una vulnerabilidad crítica en crypto/tls (CVE-2025-68121). La base de datos de sumas de Go
 # (sum.golang.org) verifica el código descargado.
 FROM golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001 AS gitleaks
+ARG GITLEAKS_VERSION=8.30.1
 RUN CGO_ENABLED=0 GOTOOLCHAIN=local go install -trimpath \
       -ldflags "-s -w -X=github.com/zricethezav/gitleaks/v8/version.Version=v${GITLEAKS_VERSION}" \
       "github.com/zricethezav/gitleaks/v8@v${GITLEAKS_VERSION}"
