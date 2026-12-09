@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change bootstrap-runners. Update Purpose after archive.
+Imagen del runner con las herramientas de los CI privados preinstaladas y verificadas, sin privilegios de root y con MariaDB local para los tests (R-03 a R-06).
 
 ## Requirements
 

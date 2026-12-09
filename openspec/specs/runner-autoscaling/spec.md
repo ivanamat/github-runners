@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change bootstrap-runners. Update Purpose after archive.
+Crear un runner efímero y aislado por cada job en cola de los repos privados configurados, sin pasar del máximo de runners, y limpiar los contenedores y registros que queden (R-07 a R-11).
 
 ## Requirements
 
