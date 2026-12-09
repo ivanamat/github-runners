@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ['*'] } }
+    commit-message: { prefix: ci }
+  - package-ecosystem: docker
+    directories: [/runner, /autoscaler]
+    schedule: { interval: weekly }
+    commit-message: { prefix: build }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups: { tooling: { patterns: ['*'] } }
+    commit-message: { prefix: build }

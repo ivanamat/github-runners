@@ -1,0 +1,6 @@
+schema: spec-driven
+context: |
+  Runners efímeros autoalojados de GitHub Actions con autoescalado sobre Docker Swarm (Portainer),
+  para los repos privados de Iván Amat. Repo público ivanamat/github-runners; imágenes en GHCR.
+  Artefactos de OpenSpec en español; requisitos con «DEBE (MUST)» y escenarios WHEN/THEN.
+  Decisiones R-NN. Commits Conventional Commits en inglés; versiones SemVer.

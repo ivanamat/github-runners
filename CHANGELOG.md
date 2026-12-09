@@ -1,0 +1,14 @@
+# Changelog
+
+Cambios de las imágenes y del stack. Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
+y versiones [SemVer](https://semver.org/lang/es/).
+
+## [Unreleased]
+
+### Added
+
+- Imagen `github-runner`: runner efímero oficial de GitHub con PHP 8.3, Composer, Node.js, MariaDB,
+  Chromium, Trivy, gitleaks, Semgrep y ShellCheck, sin sudo (cambio `bootstrap-runners`).
+- Imagen `github-runner-autoscaler`: crea un runner JIT por cada job en cola de los repos configurados,
+  con límites de CPU, memoria y procesos, y limpia los runners huérfanos.
+- Stack de Swarm `github-runner` para Portainer, con socket proxy restringido y redes aisladas.

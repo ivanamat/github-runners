@@ -1,0 +1,73 @@
+# github-runners
+
+Runners autoalojados y **efímeros** de GitHub Actions para los repositorios privados de Iván Amat,
+con **autoescalado** sobre Docker Swarm (Portainer).
+
+- **`ghcr.io/ivanamat/github-runner`**: imagen oficial del runner de GitHub (Ubuntu 24.04) con PHP 8.3,
+  Composer, Node.js, MariaDB, Chromium (Playwright), Trivy, gitleaks, Semgrep, ShellCheck y minisign.
+  Sin `sudo`: los jobs no pueden ser root.
+- **`ghcr.io/ivanamat/github-runner-autoscaler`**: cada 15 s mira los jobs en cola que piden la
+  etiqueta `amat` y crea un runner por job con un registro **JIT** de un solo uso. El contenedor se
+  borra al terminar el job.
+- **`stack/github-runner.yml`**: stack de Swarm para Portainer.
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+  gh[GitHub<br/>jobs en cola con «amat»] -- API --> as[autoscaler]
+  as -- solo contenedores,<br/>imágenes y redes --> sp[socket-proxy]
+  sp --> docker[(Docker)]
+  docker --> r1[runner efímero<br/>1 job]
+  docker --> r2[runner efímero<br/>1 job]
+  r1 -- JIT --> gh
+  r2 -- JIT --> gh
+```
+
+## Uso en un workflow
+
+```yaml
+jobs:
+  test:
+    runs-on: [self-hosted, amat]
+    steps:
+      - uses: actions/checkout@<sha>
+      - run: start-mariadb   # MariaDB en 127.0.0.1:3306 (DB_DATABASE, DB_USERNAME, DB_PASSWORD)
+      - run: composer install && vendor/bin/pest
+```
+
+## Seguridad
+
+- **Solo repos privados.** Un repo público nunca debe usar estos runners: una PR desde un fork
+  ejecutaría código en el servidor (R-02).
+- **Runners efímeros, sin root, sin capacidades** (`CapDrop: ALL`, `no-new-privileges`), con límites de
+  CPU, memoria y procesos, sin acceso a Docker y en una red bridge propia sin comunicación entre
+  contenedores.
+- **El socket de Docker** solo lo ve `socket-proxy`, en una red interna sin internet, y solo expone
+  contenedores, imágenes y redes. Quien controle el autoescalador puede crear contenedores en el host:
+  por eso el autoescalador no expone puertos ni ejecuta código de los jobs (R-08).
+- **Token de GitHub** de grano fino, limitado a los repos de `REPOS`, con *Administration: read and
+  write* y *Actions: read*, guardado como secreto de Swarm `github_runner_token`.
+
+## Desplegar en Portainer
+
+1. Crear el secreto de Swarm `github_runner_token` con el token.
+2. Crear el stack `github-runner` con `stack/github-runner.yml`.
+3. Variables opcionales: `REPOS`, `MAX_RUNNERS` (4), `RUNNER_CPUS` (4), `RUNNER_MEMORY_GB` (8),
+   `RUNNER_VERSION` y `AUTOSCALER_VERSION`.
+
+## Publicar una versión
+
+`scripts/release.sh X.Y.Z` (SemVer, Conventional Commits comprobados). El workflow `release.yml`
+construye las dos imágenes, las analiza con Trivy y las publica en GHCR con la etiqueta `X.Y.Z`.
+
+## Limitaciones
+
+- **macOS:** no hay imagen para compilar aplicaciones de macOS. Xcode y los frameworks de Apple solo
+  funcionan en macOS, y la licencia de Apple solo permite virtualizarlo en hardware de Apple.
+- **Cuenta personal:** GitHub registra los runners por repositorio; el autoescalador los crea en el
+  repo de cada job.
+
+---
+
+© Iván Amat. Todos los derechos reservados.

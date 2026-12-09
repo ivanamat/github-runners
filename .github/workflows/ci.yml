@@ -1,0 +1,70 @@
+# Comprobaciones de cada push y PR (R-12): commits, OpenSpec, tests, ShellCheck, Hadolint y Trivy.
+# Repo público: se ejecuta en runners de GitHub, nunca en los propios (R-02).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  HADOLINT_VERSION: 2.16.1
+  TRIVY_VERSION: 0.77.0
+
+jobs:
+  check:
+    name: Comprobar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Conventional Commits
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          zero=0000000000000000000000000000000000000000
+          if [[ "$EVENT" == pull_request ]]; then
+            npx --no -- commitlint --from "$BASE" --to "$HEAD"
+          elif [[ "$EVENT" == push && -n "$BEFORE" && "$BEFORE" != "$zero" ]] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            npx --no -- commitlint --from "$BEFORE" --to HEAD
+          else
+            git log -1 --format=%B | npx --no -- commitlint
+          fi
+      - run: npm run -s openspec
+      - name: Tests del autoescalador
+        run: python3 -m unittest discover -s autoscaler/tests -v
+      - name: ShellCheck
+        run: shellcheck runner/start-mariadb scripts/*.sh
+      - name: Hadolint
+        run: |
+          set -euo pipefail
+          base="https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}"
+          curl -fsSLO "$base/hadolint-linux-x86_64" && curl -fsSLO "$base/checksums.sha256"
+          grep " hadolint-linux-x86_64\$" checksums.sha256 | sha256sum -c -
+          chmod +x hadolint-linux-x86_64
+          ./hadolint-linux-x86_64 --failure-threshold warning runner/Dockerfile autoscaler/Dockerfile
+      - name: Trivy (configuración y secretos)
+        run: |
+          set -euo pipefail
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          file="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSLO "$base/$file" && curl -fsSLO "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep " $file\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$file" trivy
+          ./trivy fs --scanners misconfig,secret --severity HIGH,CRITICAL --exit-code 1 --skip-dirs node_modules .

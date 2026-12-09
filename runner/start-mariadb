@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Arranca MariaDB como el usuario runner (sin root ni Docker) para los tests de un job (R-06).
+#
+#   start-mariadb            usa DB_DATABASE, DB_USERNAME y DB_PASSWORD (por defecto: tech_test, tech, tech)
+#
+# Escucha en 127.0.0.1:3306. Los datos viven en $RUNNER_TEMP y desaparecen con el contenedor.
+set -euo pipefail
+DB_DATABASE=${DB_DATABASE:-tech_test}
+DB_USERNAME=${DB_USERNAME:-tech}
+DB_PASSWORD=${DB_PASSWORD:-tech}
+base="${RUNNER_TEMP:-/tmp}/mariadb"
+mkdir -p "$base"
+if [[ ! -d "$base/data/mysql" ]]; then
+  mariadb-install-db --no-defaults --datadir="$base/data" --auth-root-authentication-method=socket \
+    --skip-test-db --user="$(id -un)" > "$base/install.log" 2>&1
+fi
+mariadbd --no-defaults --datadir="$base/data" --socket="$base/mysqld.sock" --pid-file="$base/mysqld.pid" \
+  --bind-address=127.0.0.1 --port=3306 --skip-name-resolve > "$base/mysqld.log" 2>&1 &
+for _ in $(seq 1 60); do
+  mariadb-admin --no-defaults --socket="$base/mysqld.sock" ping >/dev/null 2>&1 && break
+  sleep 1
+done
+mariadb-admin --no-defaults --socket="$base/mysqld.sock" ping >/dev/null || { cat "$base/mysqld.log" >&2; exit 1; }
+mariadb --no-defaults --socket="$base/mysqld.sock" -u "$(id -un)" <<SQL
+CREATE DATABASE IF NOT EXISTS \`${DB_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '${DB_USERNAME}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+GRANT ALL PRIVILEGES ON \`${DB_DATABASE}\`.* TO '${DB_USERNAME}'@'127.0.0.1';
+FLUSH PRIVILEGES;
+SQL
+echo "MariaDB lista en 127.0.0.1:3306 (base de datos ${DB_DATABASE})"

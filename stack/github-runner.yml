@@ -1,0 +1,72 @@
+# Stack «github-runner» para Portainer (Docker Swarm). Ver README.md y openspec/project.md.
+#
+# Antes de desplegarlo hace falta el secreto de Swarm «github_runner_token» (token de grano fino con
+# Administration: read and write y Actions: read en los repos de REPOS).
+#
+# - socket-proxy: única pieza con el socket de Docker; solo expone contenedores, imágenes y redes, y
+#   solo a la red interna «control» (sin salida a internet).
+# - autoscaler: crea un runner efímero por job en cola (R-07 a R-11). Los runners son contenedores
+#   normales en la red bridge «github-runners-jobs», sin acceso a Docker ni a las redes de otros stacks.
+version: "3.8"
+
+services:
+  socket-proxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:3.4@sha256:176254e4ac5b6d95baa498748b832b7473708154724c5208fbb788efa38a5c28
+    environment:
+      CONTAINERS: "1"
+      IMAGES: "1"
+      NETWORKS: "1"
+      POST: "1"
+      ALLOW_START: "1"
+      ALLOW_STOP: "1"
+      PING: "1"
+      VERSION: "1"
+      LOG_LEVEL: warning
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - control
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == manager]
+      resources:
+        limits: { cpus: "0.25", memory: 64M }
+      restart_policy: { condition: any, delay: 5s }
+
+  autoscaler:
+    image: ghcr.io/ivanamat/github-runner-autoscaler:${AUTOSCALER_VERSION:-0.1.0}
+    environment:
+      REPOS: ${REPOS:-ivanamat/tech.ivanamat.es,ivanamat/macos-file-transfer-client,ivanamat/macos-sitemap-generator}
+      RUNNER_IMAGE: ghcr.io/ivanamat/github-runner:${RUNNER_VERSION:-0.1.0}
+      RUNNER_LABEL: amat
+      MAX_RUNNERS: ${MAX_RUNNERS:-4}
+      RUNNER_CPUS: ${RUNNER_CPUS:-4}
+      RUNNER_MEMORY_GB: ${RUNNER_MEMORY_GB:-8}
+      MAX_JOB_HOURS: "6"
+      POLL_SECONDS: "15"
+      DOCKER_HOST: tcp://socket-proxy:2375
+      GITHUB_TOKEN_FILE: /run/secrets/github_runner_token
+    secrets:
+      - github_runner_token
+    networks:
+      - control
+      - egress
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == manager]
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+      restart_policy: { condition: any, delay: 10s }
+
+networks:
+  control:
+    driver: overlay
+    internal: true
+  egress:
+    driver: overlay
+
+secrets:
+  github_runner_token:
+    external: true
