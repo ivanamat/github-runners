@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-09
+
 ### Fixed
 
 - Vulnerabilidades críticas en la imagen del runner: gitleaks se compila con un Go actual y se
