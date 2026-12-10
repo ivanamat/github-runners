@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-10
+
 ### Fixed
 
 - La limpieza no borraba las imágenes que Swarm conserva en su historial de contenedores detenidos.
