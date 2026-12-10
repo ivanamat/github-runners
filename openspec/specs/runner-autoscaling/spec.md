@@ -52,3 +52,11 @@ El autoescalador DEBE (MUST) borrar, al arrancar y cada `PRUNE_HOURS`, las imág
 - **GIVEN** Swarm conserva detenido el contenedor de `dev-tools` con `github-runner:0.1.5`
 - **WHEN** se ejecuta la limpieza con `RUNNER_IMAGE` en la `0.1.6`
 - **THEN** se quita ese contenedor detenido y después se borra la imagen `0.1.5`
+
+### Requirement: Fallos aislados por repo
+Un error de la API de GitHub en un repo de `REPOS` (sin permisos, inexistente o caído) NO DEBE (MUST NOT) impedir que el autoescalador cree runners para los demás repos en el mismo ciclo. El error DEBE (MUST) registrarse con el nombre del repo.
+
+#### Scenario: Repo sin acceso
+- **GIVEN** el token no tiene acceso a uno de los repos de `REPOS` y otro repo tiene un job en cola
+- **WHEN** se ejecuta un ciclo
+- **THEN** se crea el runner del otro repo y el registro nombra el repo con error

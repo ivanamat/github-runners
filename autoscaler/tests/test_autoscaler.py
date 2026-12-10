@@ -22,8 +22,11 @@ class FakeGitHub:
         self.queued = queued or {}
         self.registered = runners or {}
         self.jit_calls, self.deleted = [], []
+        self.broken = set()
 
     def queued_jobs(self, repo, label):
+        if repo in self.broken:
+            raise a.HttpError(404, '{"message":"Not Found"}')
         return self.queued.get(repo, 0)
 
     def jit_config(self, repo, name, labels):
@@ -76,6 +79,15 @@ class PlanTest(unittest.TestCase):
 
 
 class TickTest(unittest.TestCase):
+    def test_a_failing_repo_does_not_block_the_others(self):
+        ok, bad = "ivanamat/tech.ivanamat.es", "ivanamat/brand"
+        gh, dk = FakeGitHub(queued={ok: 1, bad: 3}), FakeDocker()
+        gh.broken.add(bad)
+        with self.assertLogs(a.LOG, "ERROR") as logs:
+            a.Autoscaler(cfg(repos=[bad, ok]), gh, dk, clock=lambda: 2000).tick()
+        self.assertEqual([r for r, _, _ in dk.started], [ok])
+        self.assertIn("ivanamat/brand", logs.output[0])
+
     def test_scales_up_with_jit_and_labels(self):
         gh, dk = FakeGitHub(queued={"ivanamat/tech.ivanamat.es": 2}), FakeDocker()
         a.Autoscaler(cfg(), gh, dk, clock=lambda: 2000).tick()

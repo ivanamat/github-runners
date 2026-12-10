@@ -35,7 +35,7 @@ services:
       restart_policy: { condition: any, delay: 5s }
 
   autoscaler:
-    image: ghcr.io/ivanamat/github-runner-autoscaler:${AUTOSCALER_VERSION:-0.1.7}
+    image: ghcr.io/ivanamat/github-runner-autoscaler:${AUTOSCALER_VERSION:-0.1.8}
     environment:
       REPOS: ${REPOS:-ivanamat/tech.ivanamat.es,ivanamat/macos-file-transfer-client,ivanamat/macos-sitemap-generator}
       RUNNER_IMAGE: ghcr.io/ivanamat/github-runner:${RUNNER_VERSION:-0.1.6}

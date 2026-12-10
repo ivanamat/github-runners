@@ -7,6 +7,9 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ### Fixed
 
+- Un repo de `REPOS` con error en la API de GitHub (por ejemplo, sin acceso del token) hacía fallar
+  el ciclo entero y dejaba sin runners a los demás. Ahora el error se aísla y se registra con el
+  nombre del repo (cambio `isolate-repo-errors`, R-16).
 - `devbox push` envía el tar comprimido con gzip: sin comprimir, un proyecto de más de 1 MB superaba
   el límite del proxy de Portainer (413).
 

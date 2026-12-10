@@ -94,6 +94,10 @@ class HttpError(Exception):
         self.status = status
 
 
+# Errores de una llamada a la API de GitHub (HTTP, red o respuesta inesperada).
+GITHUB_ERRORS = (HttpError, urllib.error.URLError, OSError, KeyError, ValueError)
+
+
 def _request(method: str, url: str, headers: dict, body=None, timeout: int = 30, raw: bool = False):
     data = None if body is None else json.dumps(body).encode()
     if data is not None:
@@ -284,6 +288,20 @@ class Autoscaler:
         self.cfg, self.gh, self.docker, self.clock = cfg, gh, docker, clock
         self.labels = [*cfg.extra_labels, cfg.runner_label]
 
+    def _repo_state(self, repo: str, mine: list[dict]) -> tuple[int, int]:
+        """Jobs en cola y contenedores arrancando de un repo; da de baja sus runners huérfanos."""
+        queued = self.gh.queued_jobs(repo, self.cfg.runner_label)
+        registered = {r["name"]: r for r in self.gh.runners(repo) if r["name"].startswith("amat-")}
+        # Un contenedor «arrancando» todavía no ha tomado un job: no está ocupado en GitHub.
+        starting = sum(1 for c in mine if not registered.get(c["Labels"].get(f"{LABEL}.name"), {}).get("busy", False))
+        # Runners registrados sin contenedor (p. ej., tras un reinicio): se dan de baja.
+        names = {c["Labels"].get(f"{LABEL}.name") for c in mine}
+        for name, r in registered.items():
+            if name not in names and r.get("status") == "offline":
+                LOG.info("Dando de baja el runner huérfano %s de %s", name, repo)
+                self.gh.delete_runner(repo, r["id"])
+        return queued, starting
+
     def tick(self) -> dict[str, int]:
         containers = self.docker.runner_containers()
         now = self.clock()
@@ -296,27 +314,25 @@ class Autoscaler:
             else:
                 live.append(c)
 
-        registered = {}
         queued, starting = {}, {}
         for repo in self.cfg.repos:
-            queued[repo] = self.gh.queued_jobs(repo, self.cfg.runner_label)
-            registered[repo] = {r["name"]: r for r in self.gh.runners(repo) if r["name"].startswith("amat-")}
             mine = [c for c in live if c["Labels"].get(f"{LABEL}.repo") == repo]
-            # Un contenedor «arrancando» todavía no ha tomado un job: no está ocupado en GitHub.
-            starting[repo] = sum(1 for c in mine
-                                 if not registered[repo].get(c["Labels"].get(f"{LABEL}.name"), {}).get("busy", False))
-            # Runners registrados sin contenedor (p. ej., tras un reinicio): se dan de baja.
-            names = {c["Labels"].get(f"{LABEL}.name") for c in mine}
-            for name, r in registered[repo].items():
-                if name not in names and r.get("status") == "offline":
-                    LOG.info("Dando de baja el runner huérfano %s de %s", name, repo)
-                    self.gh.delete_runner(repo, r["id"])
+            try:
+                queued[repo], starting[repo] = self._repo_state(repo, mine)
+            except GITHUB_ERRORS as exc:
+                # R-16: un repo con error (sin acceso, inexistente…) no bloquea a los demás.
+                LOG.error("Error de GitHub en %s; se omite en este ciclo: %s", repo, exc)
+                queued[repo], starting[repo] = 0, len(mine)
 
         created = plan(queued, starting, len(live), self.cfg.max_runners)
         for repo, n in created.items():
             for _ in range(n):
                 name = runner_name(repo)
-                jit = self.gh.jit_config(repo, name, self.labels)
+                try:
+                    jit = self.gh.jit_config(repo, name, self.labels)
+                except GITHUB_ERRORS as exc:
+                    LOG.error("No se pudo registrar un runner en %s: %s", repo, exc)
+                    break
                 self.docker.run_runner(self.cfg, repo, name, jit)
                 LOG.info("Runner %s creado para %s", name, repo)
         if any(queued.values()) or created:
