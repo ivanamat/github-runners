@@ -147,6 +147,16 @@ class PruneTest(unittest.TestCase):
         ids = [i for i, _ in a.images_to_prune(self.images(), "cur", {self.R, self.A})]
         self.assertEqual(ids, ["old", "olddigest", "auto"])
 
+    def test_only_stopped_containers_of_old_images(self):
+        containers = [
+            {"Id": "c1", "ImageID": "old", "State": "exited"},
+            {"Id": "c2", "ImageID": "old", "State": "running"},
+            {"Id": "c3", "ImageID": "cur", "State": "exited"},
+            {"Id": "c4", "ImageID": "other", "State": "exited"},
+            {"Id": "c5", "ImageID": "auto", "State": "dead"},
+        ]
+        self.assertEqual(a.stopped_containers_of(containers, {"old", "auto"}), ["c1", "c5"])
+
     def test_prune_skips_images_in_use(self):
         d = a.Docker(cfg())
         deleted = []
@@ -154,6 +164,9 @@ class PruneTest(unittest.TestCase):
         def call(method, path, *args, **kw):
             if method == "GET" and path.endswith("/json") and path.startswith("/images/ghcr.io"):
                 return {"Id": "cur"}
+            if method == "GET" and path.startswith("/containers/json"):
+                return [{"Id": "hist", "ImageID": "old", "State": "exited"},
+                        {"Id": "live", "ImageID": "auto", "State": "running"}]
             if method == "GET":
                 return self.images()
             if path == "/images/auto":
@@ -161,7 +174,7 @@ class PruneTest(unittest.TestCase):
             deleted.append(path)
         d.call = call
         removed = d.prune_images(f"{self.R}:0.1.6", {self.R, self.A})
-        self.assertEqual(deleted, ["/images/old", "/images/olddigest"])
+        self.assertEqual(deleted, ["/containers/hist", "/images/old", "/images/olddigest"])
         self.assertIn(f"{self.R}:0.1.3", removed)
 
 

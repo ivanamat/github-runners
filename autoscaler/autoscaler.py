@@ -201,8 +201,17 @@ class Docker:
     def prune_images(self, keep: str, repos: set[str]) -> list[str]:
         """Borra las imágenes de `repos` que no son `keep` ni las usa ningún contenedor (R-15)."""
         keep_id = self.call("GET", f"/images/{urllib.parse.quote(keep, safe='/:@')}/json")["Id"]
+        candidates = images_to_prune(self.call("GET", "/images/json"), keep_id, repos)
+        # Swarm guarda como historial los contenedores detenidos de versiones anteriores y Docker no
+        # borra una imagen que use un contenedor, aunque esté parado: se quitan esos contenedores.
+        for cid in stopped_containers_of(self.call("GET", "/containers/json?all=1"), {i for i, _ in candidates}):
+            try:
+                self.call("DELETE", f"/containers/{cid}")  # sin force: solo si sigue detenido
+            except HttpError as exc:
+                if exc.status not in (404, 409):
+                    raise
         removed = []
-        for image_id, refs in images_to_prune(self.call("GET", "/images/json"), keep_id, repos):
+        for image_id, refs in candidates:
             try:
                 self.call("DELETE", f"/images/{image_id}")  # sin force: Docker protege las imágenes en uso
             except HttpError as exc:
@@ -243,6 +252,12 @@ def images_to_prune(images: list[dict], keep_id: str, repos: set[str]) -> list[t
         if all(split_image(r)[0] in repos for r in refs):
             out.append((img["Id"], refs))
     return out
+
+
+def stopped_containers_of(containers: list[dict], image_ids: set[str]) -> list[str]:
+    """Contenedores detenidos que usan alguna de `image_ids`; nunca uno en marcha."""
+    return [c["Id"] for c in containers
+            if c.get("ImageID") in image_ids and c.get("State") in ("exited", "dead", "created")]
 
 
 def runner_name(repo: str) -> str:
