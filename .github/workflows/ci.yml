@@ -102,7 +102,9 @@ jobs:
             php -v | head -1; composer --version; node --version; npm --version
             mariadbd --version; trivy --version | head -1; gitleaks version
             semgrep --version; shellcheck --version | head -2; minisign -v; gh --version | head -1
-            test -x "$CHROME_PATH" && echo "chromium ok"
+            php -v | grep -q "^PHP 8\.4\." && echo "php 8.4 ok"
+            actionlint --version | head -1
+            "$CHROME_PATH" --version
             ! command -v sudo
             export RUNNER_TEMP=$(mktemp -d); start-mariadb
             mariadb -h 127.0.0.1 -u tech -ptech tech_test -e "select 1" >/dev/null && echo "mariadb ok"'

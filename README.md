@@ -3,7 +3,7 @@
 Runners autoalojados y **efímeros** de GitHub Actions para los repositorios privados de Iván Amat,
 con **autoescalado** sobre Docker Swarm (Portainer).
 
-- **`ghcr.io/ivanamat/github-runner`**: imagen oficial del runner de GitHub (Ubuntu 24.04) con PHP 8.3,
+- **`ghcr.io/ivanamat/github-runner`**: imagen oficial del runner de GitHub (Ubuntu 24.04) con PHP 8.4,
   Composer, Node.js, MariaDB, Chromium (Playwright), Trivy, gitleaks, Semgrep, ShellCheck, minisign y GitHub CLI.
   Sin `sudo`: los jobs no pueden ser root.
 - **`ghcr.io/ivanamat/github-runner-autoscaler`**: cada 15 s mira los jobs en cola que piden la

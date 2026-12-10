@@ -1,0 +1,4 @@
+# Tareas
+- [ ] 1.1 Dockerfile: PHP 8.4 desde el PPA con la huella verificada (R-17), actionlint con su suma y `CHROME_PATH` corregido (R-18); README y etiqueta de la imagen al día.
+- [ ] 1.2 CI en verde (build de la imagen y comprobación de las herramientas).
+- [ ] 1.3 `scripts/release.sh` (MINOR) y stacks `github-runner` y `dev-tools` actualizados en Portainer; un job real de tech pasa con PHP 8.4.

@@ -18,20 +18,35 @@ ARG TRIVY_VERSION=0.77.0
 ARG SEMGREP_VERSION=1.188.0
 ARG PLAYWRIGHT_VERSION=1.65.2
 ARG GH_VERSION=2.106.1
+ARG ACTIONLINT_VERSION=1.7.12
+# Huella de la clave del PPA ondrej/php según Launchpad (R-17).
+ARG ONDREJ_PHP_KEY=B8DC7E53946656EFBCE4C1DD71DAEAAB4AD4CAB6
 
 USER root
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV DEBIAN_FRONTEND=noninteractive \
     PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 
-# Paquetes de Ubuntu: PHP 8.3 con las extensiones de Laravel, MariaDB, utilidades y ShellCheck.
+# Paquetes de Ubuntu: MariaDB, utilidades y ShellCheck.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl git jq unzip zip rsync xz-utils gnupg libatomic1 python3 python3-venv \
-      php8.3-cli php8.3-mbstring php8.3-intl php8.3-mysql php8.3-sqlite3 php8.3-gd php8.3-zip \
-      php8.3-xml php8.3-curl php8.3-bcmath \
       mariadb-server mariadb-client shellcheck minisign \
  && rm -rf /var/lib/apt/lists/*
+
+# PHP 8.4 con las extensiones de Laravel, del PPA ondrej/php (Ubuntu 24.04 solo trae 8.3). La clave
+# se comprueba por su huella y solo vale para ese repositorio (signed-by), R-17.
+RUN curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${ONDREJ_PHP_KEY}" -o /tmp/ondrej.asc \
+ && gpg --batch --show-keys --with-colons /tmp/ondrej.asc | awk -F: '$1=="fpr"{print $10; exit}' | grep -qx "$ONDREJ_PHP_KEY" \
+ && gpg --batch --dearmor -o /usr/share/keyrings/ondrej-php.gpg /tmp/ondrej.asc && rm /tmp/ondrej.asc \
+ && echo "deb [signed-by=/usr/share/keyrings/ondrej-php.gpg] https://ppa.launchpadcontent.net/ondrej/php/ubuntu noble main" \
+      > /etc/apt/sources.list.d/ondrej-php.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      php8.4-cli php8.4-mbstring php8.4-intl php8.4-mysql php8.4-sqlite3 php8.4-gd php8.4-zip \
+      php8.4-xml php8.4-curl php8.4-bcmath \
+ && rm -rf /var/lib/apt/lists/* \
+ && php -v | grep -q '^PHP 8\.4\.'
 
 # Node.js (tarball oficial verificado con SHASUMS256.txt).
 WORKDIR /tmp
@@ -59,6 +74,12 @@ RUN f="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
  && tar -xzf "$f" -C /usr/local/bin trivy && rm "$f"
 COPY --from=gitleaks /go/bin/gitleaks /usr/local/bin/gitleaks
 
+# actionlint (binario oficial verificado con su checksum), R-18.
+RUN f="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+ && curl -fsSLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${f}" \
+ && curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_checksums.txt" | grep " ${f}\$" | sha256sum -c - \
+ && tar -xzf "$f" -C /usr/local/bin actionlint && rm "$f"
+
 # El Node 20 interno del runner solo se usa para ejecutar acciones; su npm, nunca. Se elimina porque
 # arrastra dependencias vulnerables (cross-spawn, tar).
 RUN rm -rf /home/runner/externals/node*/lib/node_modules/npm /home/runner/externals/node*/lib/node_modules/corepack \
@@ -70,9 +91,12 @@ RUN python3 -m venv /opt/semgrep \
  && ln -s /opt/semgrep/bin/semgrep /usr/local/bin/semgrep
 
 # Chromium de Playwright y sus dependencias (pruebas de navegador, axe-core y Lighthouse CI).
+# /usr/local/bin/chrome enlaza al binario real para CHROME_PATH (R-18).
 RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/* /root/.npm \
- && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
+ && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH" \
+ && bin=$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome | sort | tail -1) \
+ && ln -s "$bin" /usr/local/bin/chrome && /usr/local/bin/chrome --version
 
 # Sin sudo: los jobs no pueden ser root dentro del contenedor (R-05).
 # SUDO_FORCE_REMOVE: el script de desinstalación de sudo se niega si root no tiene contraseña.
@@ -85,10 +109,10 @@ RUN rm -f /etc/sudoers.d/* \
 COPY start-mariadb /usr/local/bin/start-mariadb
 RUN chmod 755 /usr/local/bin/start-mariadb
 
-ENV CHROME_PATH=/opt/ms-playwright/chromium \
+ENV CHROME_PATH=/usr/local/bin/chrome \
     NODE_OPTIONS=--max-old-space-size=4096
 USER runner
 WORKDIR /home/runner
 LABEL org.opencontainers.image.source="https://github.com/ivanamat/github-runners" \
-      org.opencontainers.image.description="Ephemeral GitHub Actions runner with PHP 8.3, Node, MariaDB, Chromium and security scanners" \
+      org.opencontainers.image.description="Ephemeral GitHub Actions runner with PHP 8.4, Node, MariaDB, Chromium and security scanners" \
       org.opencontainers.image.licenses="NOASSERTION"
