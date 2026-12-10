@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-10
+
 ### Fixed
 
 - Un repo de `REPOS` con error en la API de GitHub (por ejemplo, sin acceso del token) hacía fallar
