@@ -71,6 +71,10 @@ Sin puertos ni acceso a Docker; `~/work` se borra al reiniciar el contenedor.
 3. Variables opcionales: `REPOS`, `MAX_RUNNERS` (4), `RUNNER_CPUS` (4), `RUNNER_MEMORY_GB` (8),
    `RUNNER_VERSION` y `AUTOSCALER_VERSION`.
 
+El autoescalador borra al arrancar y cada 6 horas las imágenes antiguas del runner y del
+autoescalador que no usa ningún contenedor (`PRUNE_HOURS`, `0` para desactivarlo). No toca imágenes
+de otros repositorios.
+
 ## Publicar una versión
 
 `scripts/release.sh X.Y.Z` (SemVer, Conventional Commits comprobados). El workflow `release.yml`

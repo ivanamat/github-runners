@@ -128,6 +128,43 @@ class ImageTest(unittest.TestCase):
             d.pull("ghcr.io/x/y:1.0.0")
 
 
+class PruneTest(unittest.TestCase):
+    R = "ghcr.io/ivanamat/github-runner"
+    A = "ghcr.io/ivanamat/github-runner-autoscaler"
+
+    def images(self):
+        return [
+            {"Id": "cur", "RepoTags": [f"{self.R}:0.1.6"], "RepoDigests": [f"{self.R}@sha256:c"]},
+            {"Id": "old", "RepoTags": [f"{self.R}:0.1.3"], "RepoDigests": [f"{self.R}@sha256:o"]},
+            {"Id": "olddigest", "RepoTags": [], "RepoDigests": [f"{self.R}@sha256:d"]},
+            {"Id": "auto", "RepoTags": [f"{self.A}:0.1.4"]},
+            {"Id": "other", "RepoTags": ["mariadb:11.4"]},
+            {"Id": "shared", "RepoTags": [f"{self.R}:0.1.2", "mi/otra:1.0.0"]},
+            {"Id": "dangling", "RepoTags": ["<none>:<none>"], "RepoDigests": ["<none>@<none>"]},
+        ]
+
+    def test_selects_only_old_images_of_our_repos(self):
+        ids = [i for i, _ in a.images_to_prune(self.images(), "cur", {self.R, self.A})]
+        self.assertEqual(ids, ["old", "olddigest", "auto"])
+
+    def test_prune_skips_images_in_use(self):
+        d = a.Docker(cfg())
+        deleted = []
+
+        def call(method, path, *args, **kw):
+            if method == "GET" and path.endswith("/json") and path.startswith("/images/ghcr.io"):
+                return {"Id": "cur"}
+            if method == "GET":
+                return self.images()
+            if path == "/images/auto":
+                raise a.HttpError(409, "image is being used by a stopped container")
+            deleted.append(path)
+        d.call = call
+        removed = d.prune_images(f"{self.R}:0.1.6", {self.R, self.A})
+        self.assertEqual(deleted, ["/images/old", "/images/olddigest"])
+        self.assertIn(f"{self.R}:0.1.3", removed)
+
+
 class ConfigTest(unittest.TestCase):
     def env(self, **kw):
         tok = tempfile.NamedTemporaryFile("w", delete=False)

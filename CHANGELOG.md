@@ -7,6 +7,11 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ### Added
 
+- El autoescalador borra las imágenes antiguas del runner y del autoescalador que no se usan, al
+  arrancar y cada 6 horas (`PRUNE_HOURS`; cambio `prune-old-images`).
+
+### Added
+
 - Entorno de desarrollo remoto: stack `dev-tools` y `scripts/devbox` para copiar el código, ejecutar
   órdenes y traer archivos sin instalar herramientas en el Mac (cambio `add-dev-environment`).
 

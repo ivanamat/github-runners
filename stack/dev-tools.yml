@@ -9,7 +9,7 @@ version: "3.8"
 
 services:
   dev:
-    image: ghcr.io/ivanamat/github-runner:${RUNNER_VERSION:-0.1.5}
+    image: ghcr.io/ivanamat/github-runner:${RUNNER_VERSION:-0.1.6}
     entrypoint: ["bash", "-c", "mkdir -p /home/runner/work && exec sleep infinity"]
     working_dir: /home/runner
     cap_drop: [ALL]

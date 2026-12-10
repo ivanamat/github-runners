@@ -35,16 +35,17 @@ services:
       restart_policy: { condition: any, delay: 5s }
 
   autoscaler:
-    image: ghcr.io/ivanamat/github-runner-autoscaler:${AUTOSCALER_VERSION:-0.1.5}
+    image: ghcr.io/ivanamat/github-runner-autoscaler:${AUTOSCALER_VERSION:-0.1.6}
     environment:
       REPOS: ${REPOS:-ivanamat/tech.ivanamat.es,ivanamat/macos-file-transfer-client,ivanamat/macos-sitemap-generator}
-      RUNNER_IMAGE: ghcr.io/ivanamat/github-runner:${RUNNER_VERSION:-0.1.5}
+      RUNNER_IMAGE: ghcr.io/ivanamat/github-runner:${RUNNER_VERSION:-0.1.6}
       RUNNER_LABEL: amat
       MAX_RUNNERS: ${MAX_RUNNERS:-4}
       RUNNER_CPUS: ${RUNNER_CPUS:-4}
       RUNNER_MEMORY_GB: ${RUNNER_MEMORY_GB:-8}
       MAX_JOB_HOURS: "6"
       POLL_SECONDS: "15"
+      PRUNE_HOURS: ${PRUNE_HOURS:-6}
       DOCKER_HOST: tcp://socket-proxy:2375
       GITHUB_TOKEN_FILE: /run/secrets/github_runner_token
     secrets:

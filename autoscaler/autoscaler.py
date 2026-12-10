@@ -45,6 +45,8 @@ class Config:
     runner_memory: int = 8 * 2**30
     runner_pids: int = 4096
     max_job_seconds: int = 6 * 3600
+    prune_seconds: int = 6 * 3600
+    prune_repos: list[str] = field(default_factory=lambda: ["ghcr.io/ivanamat/github-runner-autoscaler"])
     network: str = "github-runners-jobs"
     docker_host: str = "http://socket-proxy:2375"
     github_api: str = "https://api.github.com"
@@ -76,6 +78,9 @@ class Config:
             runner_memory=int(float(env.get("RUNNER_MEMORY_GB", "8")) * 2**30),
             runner_pids=int(env.get("RUNNER_PIDS", "4096")),
             max_job_seconds=int(env.get("MAX_JOB_HOURS", "6")) * 3600,
+            prune_seconds=int(float(env.get("PRUNE_HOURS", "6")) * 3600),
+            prune_repos=[r.strip() for r in env.get(
+                "PRUNE_EXTRA_REPOS", "ghcr.io/ivanamat/github-runner-autoscaler").split(",") if r.strip()],
             network=env.get("RUNNER_NETWORK", "github-runners-jobs"),
             docker_host=env.get("DOCKER_HOST", "http://socket-proxy:2375").replace("tcp://", "http://"),
         )
@@ -193,6 +198,20 @@ class Docker:
         self.call("POST", f"/containers/{cid}/start")
         return cid
 
+    def prune_images(self, keep: str, repos: set[str]) -> list[str]:
+        """Borra las imágenes de `repos` que no son `keep` ni las usa ningún contenedor (R-15)."""
+        keep_id = self.call("GET", f"/images/{urllib.parse.quote(keep, safe='/:@')}/json")["Id"]
+        removed = []
+        for image_id, refs in images_to_prune(self.call("GET", "/images/json"), keep_id, repos):
+            try:
+                self.call("DELETE", f"/images/{image_id}")  # sin force: Docker protege las imágenes en uso
+            except HttpError as exc:
+                if exc.status in (404, 409):
+                    continue
+                raise
+            removed.extend(refs)
+        return removed
+
     def remove(self, cid: str) -> None:
         try:
             self.call("DELETE", f"/containers/{cid}?force=1")
@@ -210,6 +229,20 @@ def split_image(image: str) -> tuple[str, str]:
         return ref.rsplit(":", 1)[0] if ":" in ref.rsplit("/", 1)[-1] else ref, digest
     ref, _, tag = image.rpartition(":")
     return (ref, tag) if ref and "/" not in tag else (image, "latest")
+
+
+def images_to_prune(images: list[dict], keep_id: str, repos: set[str]) -> list[tuple[str, list[str]]]:
+    """Imágenes cuyas referencias son todas de `repos` y que no son la imagen `keep_id`.
+    Las imágenes sin nombre o con alguna referencia de otro repositorio no se tocan."""
+    out = []
+    for img in images:
+        refs = [r for r in (img.get("RepoTags") or []) + (img.get("RepoDigests") or [])
+                if not r.startswith("<none>")]
+        if img["Id"] == keep_id or not refs:
+            continue
+        if all(split_image(r)[0] in repos for r in refs):
+            out.append((img["Id"], refs))
+    return out
 
 
 def runner_name(repo: str) -> str:
@@ -286,6 +319,13 @@ def main() -> None:
     docker.pull(cfg.runner_image)
     LOG.info("Imagen lista")
     scaler = Autoscaler(cfg, gh, docker)
+    prune_repos = {split_image(cfg.runner_image)[0], *cfg.prune_repos}
+    next_prune = 0.0
+
+    def prune() -> None:
+        removed = docker.prune_images(cfg.runner_image, prune_repos)
+        if removed:
+            LOG.info("Imágenes antiguas borradas: %s", ", ".join(sorted(removed)))
     stop = False
 
     def _stop(*_):
@@ -297,6 +337,9 @@ def main() -> None:
              cfg.max_runners, cfg.runner_label)
     while not stop:
         try:
+            if cfg.prune_seconds > 0 and time.time() >= next_prune:
+                next_prune = time.time() + cfg.prune_seconds
+                prune()
             scaler.tick()
         except (HttpError, urllib.error.URLError, OSError, KeyError, ValueError) as exc:
             LOG.error("Error en el ciclo: %s", exc)
