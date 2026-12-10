@@ -5,6 +5,11 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `devbox push` envía el tar comprimido con gzip: sin comprimir, un proyecto de más de 1 MB superaba
+  el límite del proxy de Portainer (413).
+
 ## [0.1.7] - 2026-12-10
 
 ### Fixed

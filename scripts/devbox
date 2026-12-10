@@ -99,7 +99,8 @@ def build_tar(root: str, files: list[str], prefix: str) -> bytes:
     for rel in files:
         parts = rel.split("/")[:-1]
         dirs.update(f"{prefix}/{'/'.join(parts[:i])}" for i in range(1, len(parts) + 1))
-    with tarfile.open(fileobj=buf, mode="w") as tar:
+    # Comprimido: el proxy de Portainer limita el tamaño de la petición y Docker acepta tar.gz.
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         # Las carpetas van primero y con el usuario «runner»; si no, Docker las crea como root.
         for d in sorted(dirs):
             info = tarfile.TarInfo(d)

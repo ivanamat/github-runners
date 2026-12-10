@@ -12,6 +12,7 @@ class TarTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(f"{d}/a/b"); open(f"{d}/a/b/c.txt", "w").write("x")
             data = devbox.build_tar(d, ["a/b/c.txt"], "proj")
+        self.assertEqual(data[:2], b"\x1f\x8b")  # gzip
         with tarfile.open(fileobj=io.BytesIO(data)) as tar:
             names = [m.name for m in tar.getmembers()]
             self.assertEqual(names, ["proj", "proj/a", "proj/a/b", "proj/a/b/c.txt"])
