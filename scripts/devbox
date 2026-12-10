@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Entorno de desarrollo remoto en el stack «dev-tools» de Portainer (R-14).
+
+Uso:
+  devbox push [DIR] [--name NOMBRE]    copia a /home/runner/work/NOMBRE los archivos que Git no ignora
+  devbox exec [--cwd RUTA] -- ORDEN…   ejecuta la orden con bash -lc y devuelve su código de salida
+  devbox pull RUTA_REMOTA [DESTINO]    trae un archivo o carpeta del contenedor (como .tar extraído)
+  devbox status                        muestra el contenedor y sus herramientas
+
+Configuración (variables de entorno):
+  DEVBOX_PORTAINER   URL de Portainer (https://portainer.ivanamat.es)
+  DEVBOX_TOKEN_FILE  archivo con la clave de API de Portainer (~/.config/portainer-token)
+  DEVBOX_ENDPOINT    id del entorno en Portainer (2)
+  DEVBOX_SERVICE     servicio de Swarm (dev-tools_dev)
+
+Solo usa la biblioteca estándar. La clave nunca se imprime.
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tarfile
+import urllib.error
+import urllib.parse
+import urllib.request
+
+WORK = "/home/runner/work"
+UID = GID = 1001  # usuario «runner» de la imagen
+
+
+class Portainer:
+    def __init__(self):
+        self.base = os.environ.get("DEVBOX_PORTAINER", "https://portainer.ivanamat.es").rstrip("/")
+        token_file = os.path.expanduser(os.environ.get("DEVBOX_TOKEN_FILE", "~/.config/portainer-token"))
+        self.key = open(token_file, encoding="utf-8").read().strip()
+        self.docker = f"/api/endpoints/{os.environ.get('DEVBOX_ENDPOINT', '2')}/docker"
+        self.service = os.environ.get("DEVBOX_SERVICE", "dev-tools_dev")
+
+    def open(self, method, path, body=None, data=None, ctype="application/json", timeout=600):
+        if body is not None:
+            data = json.dumps(body).encode()
+        req = urllib.request.Request(self.base + self.docker + path, method=method, data=data,
+                                     headers={"X-API-Key": self.key, "Content-Type": ctype})
+        try:
+            return urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.HTTPError as exc:
+            sys.exit(f"devbox: HTTP {exc.code} en {path}: {exc.read().decode(errors='replace')[:300]}")
+
+    def json(self, method, path, body=None):
+        raw = self.open(method, path, body).read()
+        return json.loads(raw) if raw.strip() else None
+
+    def container(self) -> str:
+        flt = urllib.parse.quote(json.dumps({"label": [f"com.docker.swarm.service.name={self.service}"],
+                                             "status": ["running"]}))
+        found = self.json("GET", f"/containers/json?filters={flt}")
+        if not found:
+            sys.exit(f"devbox: no hay ningún contenedor en marcha del servicio {self.service}")
+        return found[0]["Id"]
+
+
+def demux(stream, out=sys.stdout.buffer, err=sys.stderr.buffer):
+    """Lee el flujo multiplexado de Docker (cabecera de 8 bytes por trama) y lo escribe al vuelo."""
+    while True:
+        header = stream.read(8)
+        if len(header) < 8:
+            return
+        size = int.from_bytes(header[4:8], "big")
+        chunk = stream.read(size)
+        target = err if header[0] == 2 else out
+        target.write(chunk)
+        target.flush()
+
+
+def run(p: Portainer, cid: str, command: str, cwd: str = WORK) -> int:
+    ex = p.json("POST", f"/containers/{cid}/exec", {
+        "AttachStdout": True, "AttachStderr": True, "WorkingDir": cwd,
+        "Cmd": ["bash", "-lc", command], "Env": ["CI=1", "TERM=dumb"],
+    })
+    with p.open("POST", f"/exec/{ex['Id']}/start", {"Detach": False, "Tty": False}, timeout=7200) as resp:
+        demux(resp)
+    return p.json("GET", f"/exec/{ex['Id']}/json")["ExitCode"]
+
+
+def tracked_files(root: str) -> list[str]:
+    out = subprocess.run(["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                         check=True, capture_output=True).stdout
+    return [f for f in out.decode().split("\0") if f and os.path.lexists(os.path.join(root, f))]
+
+
+def build_tar(root: str, files: list[str], prefix: str) -> bytes:
+    buf = io.BytesIO()
+    dirs = {prefix}
+    for rel in files:
+        parts = rel.split("/")[:-1]
+        dirs.update(f"{prefix}/{'/'.join(parts[:i])}" for i in range(1, len(parts) + 1))
+    with tarfile.open(fileobj=buf, mode="w") as tar:
+        # Las carpetas van primero y con el usuario «runner»; si no, Docker las crea como root.
+        for d in sorted(dirs):
+            info = tarfile.TarInfo(d)
+            info.type, info.mode = tarfile.DIRTYPE, 0o755
+            info.uid, info.gid, info.uname, info.gname = UID, GID, "runner", "runner"
+            tar.addfile(info)
+        for rel in files:
+            info = tar.gettarinfo(os.path.join(root, rel), arcname=f"{prefix}/{rel}")
+            info.uid, info.gid, info.uname, info.gname = UID, GID, "runner", "runner"
+            if info.isreg():
+                with open(os.path.join(root, rel), "rb") as fh:
+                    tar.addfile(info, fh)
+            else:
+                tar.addfile(info)
+    return buf.getvalue()
+
+
+def cmd_push(p, args):
+    root = os.path.abspath(args.dir)
+    name = args.name or os.path.basename(root)
+    if not name or "/" in name or name in (".", ".."):
+        sys.exit("devbox: nombre de destino no válido")
+    files = tracked_files(root)
+    data = build_tar(root, files, name)
+    cid = p.container()
+    run(p, cid, f"rm -rf {shlex.quote(f'{WORK}/{name}')}", "/")
+    p.open("PUT", f"/containers/{cid}/archive?path={urllib.parse.quote(WORK)}", data=data,
+           ctype="application/x-tar").read()
+    print(f"devbox: {len(files)} archivos ({len(data) // 1024} KB) en {WORK}/{name}", file=sys.stderr)
+
+
+def cmd_exec(p, args):
+    command = " ".join(shlex.quote(a) for a in args.command) if len(args.command) > 1 else args.command[0]
+    cwd = args.cwd if args.cwd.startswith("/") else f"{WORK}/{args.cwd}"
+    sys.exit(run(p, p.container(), command, cwd))
+
+
+def safe_extract(data: bytes, dest: str) -> None:
+    """Extrae solo archivos y carpetas normales dentro de `dest` (sin rutas absolutas, `..` ni enlaces)."""
+    root = os.path.realpath(dest)
+    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+        members = tar.getmembers()
+        for m in members:
+            target = os.path.realpath(os.path.join(root, m.name))
+            if not (m.isreg() or m.isdir()) or os.path.isabs(m.name) or \
+                    os.path.commonpath([root, target]) != root:
+                sys.exit(f"devbox: entrada no permitida en el archivo: {m.name}")
+        for m in members:
+            m.mode &= 0o755 if m.isdir() else 0o644
+            tar.extract(m, root, set_attrs=False)
+
+
+def cmd_pull(p, args):
+    remote = args.remote if args.remote.startswith("/") else f"{WORK}/{args.remote}"
+    dest = os.path.abspath(args.dest)
+    with p.open("GET", f"/containers/{p.container()}/archive?path={urllib.parse.quote(remote)}") as resp:
+        data = resp.read()
+    safe_extract(data, dest)
+    print(f"devbox: {remote} → {dest}", file=sys.stderr)
+
+
+def cmd_status(p, args):
+    sys.exit(run(p, p.container(), "id -un; php -v | head -1; composer --version; node --version; "
+                 "mariadbd --version; trivy --version | head -1; gh --version | head -1; ls -1 ~/work", "/"))
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="devbox", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("push"); s.add_argument("dir", nargs="?", default="."); s.add_argument("--name")
+    s = sub.add_parser("exec"); s.add_argument("--cwd", default=WORK); s.add_argument("command", nargs="+")
+    s = sub.add_parser("pull"); s.add_argument("remote"); s.add_argument("dest", nargs="?", default=".")
+    sub.add_parser("status")
+    args = ap.parse_args()
+    {"push": cmd_push, "exec": cmd_exec, "pull": cmd_pull, "status": cmd_status}[args.cmd](Portainer(), args)
+
+
+if __name__ == "__main__":
+    main()

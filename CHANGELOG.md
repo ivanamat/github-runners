@@ -5,6 +5,11 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- Entorno de desarrollo remoto: stack `dev-tools` y `scripts/devbox` para copiar el código, ejecutar
+  órdenes y traer archivos sin instalar herramientas en el Mac (cambio `add-dev-environment`).
+
 ## [0.1.5] - 2026-12-09
 
 ### Added

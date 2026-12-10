@@ -49,6 +49,8 @@ jobs:
       - run: npm run -s openspec
       - name: Tests del autoescalador
         run: python3 -m unittest discover -s autoscaler/tests -v
+      - name: Tests de devbox
+        run: python3 -m unittest discover -s scripts/tests -v
       - name: ShellCheck
         run: shellcheck runner/start-mariadb scripts/*.sh
       - name: Hadolint

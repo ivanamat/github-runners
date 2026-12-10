@@ -36,6 +36,21 @@ jobs:
       - run: composer install && vendor/bin/pest
 ```
 
+## Entorno de desarrollo remoto (`devbox`)
+
+El stack `dev-tools` (`stack/dev-tools.yml`) es un contenedor con la misma imagen que los runners, para
+compilar y probar sin instalar nada en el Mac. Se usa con `scripts/devbox`, a través de la API de
+Portainer (clave en `~/.config/portainer-token`):
+
+```sh
+devbox push                                    # copia el repo actual (lo que Git no ignora)
+devbox exec --cwd tech.ivanamat.es -- composer install
+devbox exec --cwd tech.ivanamat.es -- vendor/bin/pest
+devbox pull tech.ivanamat.es/src/composer.lock .
+```
+
+Sin puertos ni acceso a Docker; `~/work` se borra al reiniciar el contenedor.
+
 ## Seguridad
 
 - **Solo repos privados.** Un repo público nunca debe usar estos runners: una PR desde un fork

@@ -1,0 +1,22 @@
+# Stack «dev-tools» para Portainer (Docker Swarm): entorno de desarrollo remoto (R-14).
+#
+# Un contenedor con la imagen del runner (PHP, Composer, Node.js, MariaDB, ShellCheck, Trivy…) para
+# ejecutar builds, tests y análisis sin instalar nada en el Mac. Sin puertos publicados ni acceso a
+# Docker; corre como el usuario «runner», sin sudo. El código se copia con la API de archivos de
+# Docker desde el Mac (no hay claves de GitHub en el servidor) y vive en /home/runner/work, que se
+# pierde al reiniciar el contenedor.
+version: "3.8"
+
+services:
+  dev:
+    image: ghcr.io/ivanamat/github-runner:${RUNNER_VERSION:-0.1.5}
+    entrypoint: ["bash", "-c", "mkdir -p /home/runner/work && exec sleep infinity"]
+    working_dir: /home/runner
+    cap_drop: [ALL]
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [node.role == manager]
+      resources:
+        limits: { cpus: "4", memory: 8G }
+      restart_policy: { condition: any, delay: 10s }
