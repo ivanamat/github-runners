@@ -20,7 +20,7 @@ ARG PLAYWRIGHT_VERSION=1.65.2
 ARG GH_VERSION=2.106.1
 ARG ACTIONLINT_VERSION=1.7.12
 # Huella de la clave del PPA ondrej/php según Launchpad (R-17).
-ARG ONDREJ_PHP_KEY=B8DC7E53946656EFBCE4C1DD71DAEAAB4AD4CAB6
+ARG ONDREJ_PHP_FINGERPRINT=B8DC7E53946656EFBCE4C1DD71DAEAAB4AD4CAB6
 
 USER root
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -36,8 +36,8 @@ RUN apt-get update \
 
 # PHP 8.4 con las extensiones de Laravel, del PPA ondrej/php (Ubuntu 24.04 solo trae 8.3). La clave
 # se comprueba por su huella y solo vale para ese repositorio (signed-by), R-17.
-RUN curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${ONDREJ_PHP_KEY}" -o /tmp/ondrej.asc \
- && gpg --batch --show-keys --with-colons /tmp/ondrej.asc | awk -F: '$1=="fpr"{print $10; exit}' | grep -qx "$ONDREJ_PHP_KEY" \
+RUN curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${ONDREJ_PHP_FINGERPRINT}" -o /tmp/ondrej.asc \
+ && gpg --batch --show-keys --with-colons /tmp/ondrej.asc | awk -F: '$1=="fpr"{print $10; exit}' | grep -qx "$ONDREJ_PHP_FINGERPRINT" \
  && gpg --batch --dearmor -o /usr/share/keyrings/ondrej-php.gpg /tmp/ondrej.asc && rm /tmp/ondrej.asc \
  && echo "deb [signed-by=/usr/share/keyrings/ondrej-php.gpg] https://ppa.launchpadcontent.net/ondrej/php/ubuntu noble main" \
       > /etc/apt/sources.list.d/ondrej-php.list \
