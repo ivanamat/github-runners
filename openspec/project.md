@@ -1,7 +1,7 @@
 # Proyecto: github-runners
 
 Runners autoalojados y efímeros de GitHub Actions, con autoescalado, para los repositorios privados
-(tech.ivanamat.es, File Transfer y Sitemap Generator), desplegados como stack `github-runner` en el
+(tech.ivanamat.es, File Transfer, Sitemap Generator y brand), desplegados como stack `github-runner` en el
 Swarm de Portainer (`portainer.ivanamat.es`, nodo `outatime`).
 
 **Motivo:** el plan GitHub Free incluye 2.000 minutos al mes para repos privados, y el 9 de diciembre
