@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-10
+
 ### Added
 
 - El autoescalador borra las imágenes antiguas del runner y del autoescalador que no se usan, al
