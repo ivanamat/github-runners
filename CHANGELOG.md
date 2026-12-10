@@ -5,6 +5,19 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Changed
+
+- La imagen del runner pasa a PHP 8.4 (PPA ondrej/php con la clave verificada por huella).
+
+### Added
+
+- actionlint 1.7.12 en la imagen del runner, verificado con su suma.
+
+### Fixed
+
+- `CHROME_PATH` apunta al Chromium de Playwright (`/usr/local/bin/chrome`); antes apuntaba a una
+  ruta inexistente.
+
 ## [0.1.8] - 2026-12-10
 
 ### Fixed
