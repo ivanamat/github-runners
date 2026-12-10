@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Changed
 
 - La imagen del runner pasa a PHP 8.4 (PPA ondrej/php con la clave verificada por huella).
