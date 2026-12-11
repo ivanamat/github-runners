@@ -13,6 +13,9 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ### Changed
 
+- La imagen del autoescalador pasa a Python 3.15.3 (`python:3.15.3-slim-trixie`), que corrige
+  `certifi` (CVE-2026-144304, crítica). La 3.15.0 que propuso Dependabot hacía fallar el análisis de
+  Trivy.
 - Un 413 del proxy de Portainer muestra el tamaño enviado y cómo subir el límite
   (`client_max_body_size`), en lugar del HTML de nginx.
 
