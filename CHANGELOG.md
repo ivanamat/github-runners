@@ -5,6 +5,17 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- `devbox push --with-git`: envía también el historial de Git como `git bundle` y reconstruye el
+  repo en el contenedor (misma rama, `origin/*`, etiquetas y cambios sin confirmar), sin hooks,
+  configuración local ni credenciales (cambio `add-devbox-git-history`, R-19).
+
+### Changed
+
+- Un 413 del proxy de Portainer muestra el tamaño enviado y cómo subir el límite
+  (`client_max_body_size`), en lugar del HTML de nginx.
+
 ## [0.2.0] - 2026-12-10
 
 ### Changed
