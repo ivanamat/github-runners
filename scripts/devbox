@@ -2,7 +2,9 @@
 """Entorno de desarrollo remoto en el stack «dev-tools» de Portainer (R-14).
 
 Uso:
-  devbox push [DIR] [--name NOMBRE]    copia a /home/runner/work/NOMBRE los archivos que Git no ignora
+  devbox push [DIR] [--name NOMBRE] [--with-git]
+                                       copia a /home/runner/work/NOMBRE los archivos que Git no ignora;
+                                       con --with-git, también el historial (git bundle, R-19)
   devbox exec [--cwd RUTA] -- ORDEN…   ejecuta la orden con bash -lc y devuelve su código de salida
   devbox pull RUTA_REMOTA [DESTINO]    trae un archivo o carpeta del contenedor (como .tar extraído)
   devbox status                        muestra el contenedor y sus herramientas
@@ -25,6 +27,7 @@ import shlex
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -49,7 +52,7 @@ class Portainer:
         try:
             return urllib.request.urlopen(req, timeout=timeout)
         except urllib.error.HTTPError as exc:
-            sys.exit(f"devbox: HTTP {exc.code} en {path}: {exc.read().decode(errors='replace')[:300]}")
+            sys.exit(http_error(exc.code, path, len(data or b""), exc.read().decode(errors="replace")))
 
     def json(self, method, path, body=None):
         raw = self.open(method, path, body).read()
@@ -62,6 +65,13 @@ class Portainer:
         if not found:
             sys.exit(f"devbox: no hay ningún contenedor en marcha del servicio {self.service}")
         return found[0]["Id"]
+
+
+def http_error(code: int, path: str, size: int, body: str) -> str:
+    if code == 413:
+        return (f"devbox: la petición ({size // 1024} KB) supera el límite del proxy de Portainer (HTTP 413); "
+                "sube client_max_body_size en el nginx de Portainer")
+    return f"devbox: HTTP {code} en {path}: {body[:300]}"
 
 
 def demux(stream, out=sys.stdout.buffer, err=sys.stderr.buffer):
@@ -93,10 +103,12 @@ def tracked_files(root: str) -> list[str]:
     return [f for f in out.decode().split("\0") if f and os.path.lexists(os.path.join(root, f))]
 
 
-def build_tar(root: str, files: list[str], prefix: str) -> bytes:
+def build_tar(root: str, files: list[str], prefix: str, extra: dict[str, bytes] | None = None) -> bytes:
+    """tar.gz con dueño «runner»; `extra` añade archivos en memoria (ruta relativa → contenido)."""
     buf = io.BytesIO()
     dirs = {prefix}
-    for rel in files:
+    extra = extra or {}
+    for rel in [*files, *extra]:
         parts = rel.split("/")[:-1]
         dirs.update(f"{prefix}/{'/'.join(parts[:i])}" for i in range(1, len(parts) + 1))
     # Comprimido: el proxy de Portainer limita el tamaño de la petición y Docker acepta tar.gz.
@@ -115,7 +127,52 @@ def build_tar(root: str, files: list[str], prefix: str) -> bytes:
                     tar.addfile(info, fh)
             else:
                 tar.addfile(info)
+        for rel, content in extra.items():
+            info = tarfile.TarInfo(f"{prefix}/{rel}")
+            info.size, info.mode = len(content), 0o644
+            info.uid, info.gid, info.uname, info.gname = UID, GID, "runner", "runner"
+            tar.addfile(info, io.BytesIO(content))
     return buf.getvalue()
+
+
+BUNDLE = ".devbox/history.bundle"
+
+
+def git_history(root: str) -> tuple[bytes, str]:
+    """Historial del repo como git bundle (todas las referencias) y la referencia de HEAD (R-19).
+
+    Devuelve (bundle, head): head es «refs/heads/RAMA» o el SHA si HEAD está desacoplado. El bundle
+    solo lleva objetos y referencias: ni hooks, ni configuración, ni credenciales.
+    """
+    def git(*args):
+        return subprocess.run(["git", "-C", root, *args], capture_output=True)
+
+    if git("rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
+        sys.exit("devbox: --with-git necesita al menos un commit")
+    branch = git("symbolic-ref", "-q", "HEAD")
+    head = branch.stdout.decode().strip() if branch.returncode == 0 else \
+        git("rev-parse", "HEAD").stdout.decode().strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "history.bundle")
+        res = git("bundle", "create", "-q", path, "--all")
+        if res.returncode != 0:
+            sys.exit(f"devbox: no se pudo crear el bundle: {res.stderr.decode().strip()}")
+        with open(path, "rb") as fh:
+            return fh.read(), head
+
+
+def restore_script(head: str) -> str:
+    """Órdenes que reconstruyen el repo a partir del bundle, en la carpeta del proyecto (R-19)."""
+    point = (f"git symbolic-ref HEAD {shlex.quote(head)}" if head.startswith("refs/")
+             else f"git update-ref --no-deref HEAD {shlex.quote(head)}")
+    return " && ".join([
+        "set -e",
+        "git init -q",
+        f"git fetch -q --update-head-ok {BUNDLE} 'refs/*:refs/*'",
+        point,
+        "git reset -q",
+        "rm -rf .devbox",
+    ])
 
 
 def cmd_push(p, args):
@@ -123,13 +180,21 @@ def cmd_push(p, args):
     name = args.name or os.path.basename(root)
     if not name or "/" in name or name in (".", ".."):
         sys.exit("devbox: nombre de destino no válido")
-    files = tracked_files(root)
-    data = build_tar(root, files, name)
+    files = [f for f in tracked_files(root) if f != ".devbox" and not f.startswith(".devbox/")]
+    extra, head = {}, None
+    if args.with_git:
+        bundle, head = git_history(root)
+        extra[BUNDLE] = bundle
+    data = build_tar(root, files, name, extra)
     cid = p.container()
     run(p, cid, f"rm -rf {shlex.quote(f'{WORK}/{name}')}", "/")
     p.open("PUT", f"/containers/{cid}/archive?path={urllib.parse.quote(WORK)}", data=data,
            ctype="application/x-tar").read()
-    print(f"devbox: {len(files)} archivos ({len(data) // 1024} KB) en {WORK}/{name}", file=sys.stderr)
+    if head:
+        if run(p, cid, restore_script(head), f"{WORK}/{name}") != 0:
+            sys.exit("devbox: no se pudo reconstruir el historial en el contenedor")
+    extra_note = f" con historial ({head.removeprefix('refs/heads/')})" if head else ""
+    print(f"devbox: {len(files)} archivos ({len(data) // 1024} KB) en {WORK}/{name}{extra_note}", file=sys.stderr)
 
 
 def cmd_exec(p, args):
@@ -170,7 +235,10 @@ def cmd_status(p, args):
 def main():
     ap = argparse.ArgumentParser(prog="devbox", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("push"); s.add_argument("dir", nargs="?", default="."); s.add_argument("--name")
+    s = sub.add_parser("push", help="copia el repo al contenedor (--with-git: también el historial)")
+    s.add_argument("dir", nargs="?", default="."); s.add_argument("--name")
+    s.add_argument("--with-git", action="store_true",
+                   help="envía también el historial de Git (git bundle, sin hooks ni configuración)")
     s = sub.add_parser("exec"); s.add_argument("--cwd", default=WORK); s.add_argument("command", nargs="+")
     s = sub.add_parser("pull"); s.add_argument("remote"); s.add_argument("dest", nargs="?", default=".")
     sub.add_parser("status")

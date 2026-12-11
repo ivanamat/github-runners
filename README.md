@@ -44,12 +44,20 @@ Portainer (clave en `~/.config/portainer-token`):
 
 ```sh
 devbox push                                    # copia el repo actual (lo que Git no ignora)
+devbox push --with-git                         # y además su historial de Git (R-19)
 devbox exec --cwd tech.ivanamat.es -- composer install
 devbox exec --cwd tech.ivanamat.es -- vendor/bin/pest
 devbox pull tech.ivanamat.es/src/composer.lock .
 ```
 
 Sin puertos ni acceso a Docker; `~/work` se borra al reiniciar el contenedor.
+
+`--with-git` hace falta para lo que lee el historial (commitlint por rango, firmas y autoría de los
+commits, gitleaks sobre commits). Envía un `git bundle` con todas las referencias (ramas, etiquetas y
+`origin/*`) y reconstruye el repo en la misma rama, con lo no confirmado como cambios del árbol de
+trabajo. No viajan hooks, configuración local ni credenciales, así que en el contenedor no se puede
+hacer `fetch` ni `push`. El proxy de Portainer admite peticiones grandes; si devolviera un 413,
+devbox lo explica en el error.
 
 ## Seguridad
 
