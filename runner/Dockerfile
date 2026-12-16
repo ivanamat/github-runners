@@ -1,7 +1,7 @@
 # gitleaks compilado desde su código con un Go actual: el binario oficial 8.30.1 usa Go 1.24.11, que
 # tiene una vulnerabilidad crítica en crypto/tls (CVE-2025-68121). La base de datos de sumas de Go
 # (sum.golang.org) verifica el código descargado.
-FROM golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001 AS gitleaks
+FROM golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS gitleaks
 ARG GITLEAKS_VERSION=8.30.1
 RUN CGO_ENABLED=0 GOTOOLCHAIN=local go install -trimpath \
       -ldflags "-s -w -X=github.com/zricethezav/gitleaks/v8/version.Version=v${GITLEAKS_VERSION}" \
