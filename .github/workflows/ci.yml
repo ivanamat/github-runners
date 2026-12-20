@@ -107,7 +107,7 @@ jobs:
             "$CHROME_PATH" --version
             # Un Chromium por versión de Playwright, todos arrancan y CHROME_PATH es el más reciente (R-20).
             for bin in $(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome | sort -V); do "$bin" --version; last=$bin; done
-            [ "$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-1255 "$PLAYWRIGHT_BROWSERS_PATH"/chromium-1260 | wc -l)" = 2 ]
+            [ "$(cd "$PLAYWRIGHT_BROWSERS_PATH" && echo chromium-*)" = chromium-1260 ]
             [ "$(readlink -f "$CHROME_PATH")" = "$last" ] && echo "chromium ok"
             ! command -v sudo
             export RUNNER_TEMP=$(mktemp -d); start-mariadb

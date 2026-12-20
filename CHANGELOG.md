@@ -9,6 +9,10 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 - Imagen del runner: GitHub Actions runner 2.339.1 (antes 2.338.2) y base de Go 1.27.5 actualizada para compilar gitleaks.
 
+### Removed
+
+- Chromium de Playwright 1.65.2: tech y brand ya usan 1.66.1 (cambio `remove-old-playwright-browser`, R-21).
+
 ## [0.4.0] - 2026-12-20
 
 ### Added

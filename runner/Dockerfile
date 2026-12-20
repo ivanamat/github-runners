@@ -16,8 +16,8 @@ ARG NODE_VERSION=26.15.0
 ARG COMPOSER_VERSION=2.11.4
 ARG TRIVY_VERSION=0.77.0
 ARG SEMGREP_VERSION=1.188.0
-# Versiones de Playwright que usan los repos, de menor a mayor: cada una necesita su Chromium (R-20).
-ARG PLAYWRIGHT_VERSIONS="1.65.2 1.66.1"
+# Versiones de Playwright que usan los repos, de menor a mayor: cada una necesita su Chromium (R-20, R-21).
+ARG PLAYWRIGHT_VERSIONS="1.66.1"
 ARG GH_VERSION=2.106.1
 ARG ACTIONLINT_VERSION=1.7.12
 # Huella de la clave del PPA ondrej/php según Launchpad (R-17).
