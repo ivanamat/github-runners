@@ -10,7 +10,7 @@ RUN CGO_ENABLED=0 GOTOOLCHAIN=local go install -trimpath \
 # Imagen del runner efímero de GitHub Actions (R-03, R-04).
 # Base: imagen oficial de GitHub (Ubuntu 24.04, usuario «runner»), fijada por digest.
 # Herramientas preinstaladas para no instalar nada durante los jobs (y sin sudo: R-05).
-FROM ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300
+FROM ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
 
 ARG NODE_VERSION=26.15.0
 ARG COMPOSER_VERSION=2.11.4
