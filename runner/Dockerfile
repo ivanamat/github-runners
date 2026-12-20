@@ -16,7 +16,8 @@ ARG NODE_VERSION=26.15.0
 ARG COMPOSER_VERSION=2.11.4
 ARG TRIVY_VERSION=0.77.0
 ARG SEMGREP_VERSION=1.188.0
-ARG PLAYWRIGHT_VERSION=1.65.2
+# Versiones de Playwright que usan los repos, de menor a mayor: cada una necesita su Chromium (R-20).
+ARG PLAYWRIGHT_VERSIONS="1.65.2 1.66.1"
 ARG GH_VERSION=2.106.1
 ARG ACTIONLINT_VERSION=1.7.12
 # Huella de la clave del PPA ondrej/php según Launchpad (R-17).
@@ -91,11 +92,17 @@ RUN python3 -m venv /opt/semgrep \
  && ln -s /opt/semgrep/bin/semgrep /usr/local/bin/semgrep
 
 # Chromium de Playwright y sus dependencias (pruebas de navegador, axe-core y Lighthouse CI).
-# /usr/local/bin/chrome enlaza al binario real para CHROME_PATH (R-18).
-RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium \
+# /usr/local/bin/chrome enlaza al binario real del más reciente para CHROME_PATH (R-18, R-20).
+# PLAYWRIGHT_SKIP_BROWSER_GC: al instalar una versión, Playwright no borra los navegadores de las demás.
+RUN export PLAYWRIGHT_SKIP_BROWSER_GC=1 \
+ && for version in $PLAYWRIGHT_VERSIONS; do \
+      npx --yes "playwright@${version}" install --with-deps chromium || exit 1; \
+    done \
  && rm -rf /var/lib/apt/lists/* /root/.npm \
  && chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH" \
- && bin=$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome | sort | tail -1) \
+ && test "$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome | wc -l)" -eq "$(wc -w <<< "$PLAYWRIGHT_VERSIONS")" \
+ && test "$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium_headless_shell-* | wc -l)" -eq "$(wc -w <<< "$PLAYWRIGHT_VERSIONS")" \
+ && bin=$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome | sort -V | tail -1) \
  && ln -s "$bin" /usr/local/bin/chrome && /usr/local/bin/chrome --version
 
 # Sin sudo: los jobs no pueden ser root dentro del contenedor (R-05).

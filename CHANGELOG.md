@@ -5,6 +5,11 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- La imagen del runner incluye el Chromium de Playwright 1.66.1 junto al de 1.65.2, para que cada repo se actualice por
+  separado. `CHROME_PATH` apunta al más reciente (cambio `upgrade-playwright-browsers`, R-20).
+
 ## [0.3.0] - 2026-12-12
 
 ### Added

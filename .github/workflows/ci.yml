@@ -105,6 +105,10 @@ jobs:
             php -v | grep -q "^PHP 8\.4\." && echo "php 8.4 ok"
             actionlint --version | head -1
             "$CHROME_PATH" --version
+            # Un Chromium por versión de Playwright, todos arrancan y CHROME_PATH es el más reciente (R-20).
+            for bin in $(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome | sort -V); do "$bin" --version; last=$bin; done
+            [ "$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-1255 "$PLAYWRIGHT_BROWSERS_PATH"/chromium-1260 | wc -l)" = 2 ]
+            [ "$(readlink -f "$CHROME_PATH")" = "$last" ] && echo "chromium ok"
             ! command -v sudo
             export RUNNER_TEMP=$(mktemp -d); start-mariadb
             mariadb -h 127.0.0.1 -u tech -ptech tech_test -e "select 1" >/dev/null && echo "mariadb ok"'
