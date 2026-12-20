@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
 ### Changed
 
 - Imagen del runner: GitHub Actions runner 2.339.1 (antes 2.338.2) y base de Go 1.27.5 actualizada para compilar gitleaks.
