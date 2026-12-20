@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
 ### Added
 
 - La imagen del runner incluye el Chromium de Playwright 1.66.1 junto al de 1.65.2, para que cada repo se actualice por
