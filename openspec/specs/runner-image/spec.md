@@ -30,3 +30,16 @@ Los jobs NO DEBEN (MUST NOT) poder obtener root: la imagen no incluye `sudo` y e
 #### Scenario: Tests con base de datos
 - **WHEN** un job ejecuta `start-mariadb` y después los tests
 - **THEN** los tests conectan a 127.0.0.1:3306 con esas credenciales
+
+### Requirement: Navegadores de las versiones de Playwright en uso
+La imagen `github-runner` DEBE (MUST) incluir el Chromium de cada versión de Playwright declarada en el Dockerfile, y `CHROME_PATH` DEBE (MUST) apuntar al de la más reciente. Una versión NO DEBE (MUST NOT) retirarse mientras la use el CI de un repo privado.
+
+#### Scenario: Repo sin actualizar
+- **GIVEN** un repo con la versión anterior de Playwright
+- **WHEN** su CI ejecuta las pruebas de navegador con la imagen nueva
+- **THEN** encuentra su Chromium sin instalar nada
+
+#### Scenario: Repo actualizado
+- **GIVEN** un repo con la versión más reciente declarada
+- **WHEN** su CI ejecuta las pruebas de navegador
+- **THEN** encuentra su Chromium sin instalar nada
