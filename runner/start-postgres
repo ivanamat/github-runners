@@ -6,7 +6,7 @@
 # Escucha en 127.0.0.1:$PG_PORT con autenticación scram-sha-256. Los datos viven en $RUNNER_TEMP y
 # desaparecen con el contenedor. Cadena de conexión:
 #   postgres://$PG_USERNAME:$PG_PASSWORD@127.0.0.1:$PG_PORT/$PG_DATABASE
-# En devbox (red del host) el 5432 lo ocupa el PostgreSQL de Portainer: usa PG_PORT=5433.
+# Si el 5432 está ocupado en tu entorno (otro PostgreSQL local), usa otro puerto: PG_PORT=5433.
 set -euo pipefail
 PG_DATABASE=${PG_DATABASE:-app_test}
 PG_USERNAME=${PG_USERNAME:-app}

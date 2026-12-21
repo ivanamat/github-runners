@@ -6,6 +6,6 @@
 - [x] 1.5 `openspec validate --all --strict` y CI en verde, incluido Trivy.
 
 ## 2. Publicación y despliegue
-- [ ] 2.1 `scripts/release.sh 0.6.0` (MINOR).
-- [ ] 2.2 Stacks `dev-tools` y `github-runner` en la 0.6.0 y runners en línea.
-- [ ] 2.3 Verificación real: el CI de SpecLab con `-race` y PostgreSQL pasa en un runner.
+- [x] 2.1 `scripts/release.sh 0.6.0` (MINOR).
+- [x] 2.2 Stacks `dev-tools` y `github-runner` en la 0.6.0 y runners en línea.
+- [x] 2.3 Verificación real: el CI de SpecLab con `-race` y PostgreSQL pasa en un runner.

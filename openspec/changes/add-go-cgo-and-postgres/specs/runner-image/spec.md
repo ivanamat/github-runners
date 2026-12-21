@@ -19,7 +19,7 @@ La imagen `github-runner` DEBE (MUST) incluir Go con `GOTOOLCHAIN=local` y el to
 - **THEN** los tests conectan a 127.0.0.1:5432 con esas credenciales
 
 #### Scenario: Puerto ocupado
-- **GIVEN** un entorno en la red del host (devbox) donde el 5432 está en uso
+- **GIVEN** un entorno donde el 5432 está en uso
 - **WHEN** un job ejecuta `PG_PORT=5433 start-postgres`
 - **THEN** PostgreSQL escucha en 127.0.0.1:5433 sin tocar el servicio existente
 

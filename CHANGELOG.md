@@ -5,6 +5,10 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Aclaración de `start-postgres`: `devbox` no usa la red del host; `PG_PORT` sirve para cualquier entorno con el 5432 ocupado (la nota de la 0.6.1 decía lo contrario).
+
 ## [0.6.1] - 2026-12-21
 
 ### Fixed
