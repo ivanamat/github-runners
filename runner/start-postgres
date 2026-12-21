@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Arranca PostgreSQL como el usuario runner (sin root ni Docker) para los tests de un job (R-23).
 #
-#   start-postgres           usa PG_DATABASE, PG_USERNAME y PG_PASSWORD (por defecto: app_test, app, app)
+#   start-postgres           usa PG_DATABASE, PG_USERNAME, PG_PASSWORD y PG_PORT (por defecto: app_test, app, app, 5432)
 #
-# Escucha en 127.0.0.1:5432 con autenticación scram-sha-256. Los datos viven en $RUNNER_TEMP y
+# Escucha en 127.0.0.1:$PG_PORT con autenticación scram-sha-256. Los datos viven en $RUNNER_TEMP y
 # desaparecen con el contenedor. Cadena de conexión:
-#   postgres://$PG_USERNAME:$PG_PASSWORD@127.0.0.1:5432/$PG_DATABASE
+#   postgres://$PG_USERNAME:$PG_PASSWORD@127.0.0.1:$PG_PORT/$PG_DATABASE
+# En devbox (red del host) el 5432 lo ocupa el PostgreSQL de Portainer: usa PG_PORT=5433.
 set -euo pipefail
 PG_DATABASE=${PG_DATABASE:-app_test}
 PG_USERNAME=${PG_USERNAME:-app}
 PG_PASSWORD=${PG_PASSWORD:-app}
+PG_PORT=${PG_PORT:-5432}
 base="${RUNNER_TEMP:-/tmp}/postgres"
 data="$base/data"
 mkdir -p "$base"
@@ -22,10 +24,10 @@ if [[ ! -f "$data/PG_VERSION" ]]; then
   rm -f "$pwfile"
 fi
 pg_ctl --pgdata="$data" --log="$base/postgres.log" --wait --timeout=60 \
-  -o "-c listen_addresses=127.0.0.1 -c port=5432 -c unix_socket_directories=$base -c fsync=off -c synchronous_commit=off" \
+  -o "-c listen_addresses=127.0.0.1 -c port=$PG_PORT -c unix_socket_directories=$base -c fsync=off -c synchronous_commit=off" \
   start > /dev/null || { cat "$base/postgres.log" >&2; exit 1; }
 export PGPASSWORD="$PG_PASSWORD"
-psql -h 127.0.0.1 -U "$PG_USERNAME" -d postgres -v ON_ERROR_STOP=1 -tAc \
+psql -h 127.0.0.1 -p "$PG_PORT" -U "$PG_USERNAME" -d postgres -v ON_ERROR_STOP=1 -tAc \
   "SELECT 1 FROM pg_database WHERE datname = '${PG_DATABASE}'" | grep -q 1 \
-  || createdb -h 127.0.0.1 -U "$PG_USERNAME" "$PG_DATABASE"
-echo "PostgreSQL lista en 127.0.0.1:5432 (base de datos ${PG_DATABASE})"
+  || createdb -h 127.0.0.1 -p "$PG_PORT" -U "$PG_USERNAME" "$PG_DATABASE"
+echo "PostgreSQL lista en 127.0.0.1:${PG_PORT} (base de datos ${PG_DATABASE})"

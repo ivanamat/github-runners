@@ -5,6 +5,10 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `start-postgres`: variable `PG_PORT` (devbox usa la red del host y el 5432 lo ocupa el PostgreSQL de Portainer; allí `PG_PORT=5433`).
+
 ## [0.6.0] - 2026-12-21
 
 ### Added

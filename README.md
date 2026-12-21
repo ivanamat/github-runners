@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@<sha>
       - run: start-mariadb   # MariaDB en 127.0.0.1:3306 (DB_DATABASE, DB_USERNAME, DB_PASSWORD)
-      - run: start-postgres  # PostgreSQL en 127.0.0.1:5432 (PG_DATABASE, PG_USERNAME, PG_PASSWORD)
+      - run: start-postgres  # PostgreSQL en 127.0.0.1:5432 (PG_DATABASE, PG_USERNAME, PG_PASSWORD, PG_PORT)
       - run: composer install && vendor/bin/pest
 ```
 
