@@ -5,6 +5,8 @@ y versiones [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-21
+
 ### Added
 
 - Imagen del runner: Go (con `GOTOOLCHAIN=local`), toolchain de C/C++ para CGO (`go test -race`) y PostgreSQL 17 de PGDG con `start-postgres` para tests (cambio `add-go-cgo-and-postgres`, R-22 y R-23).
