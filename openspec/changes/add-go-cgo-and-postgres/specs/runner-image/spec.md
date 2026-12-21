@@ -1,0 +1,23 @@
+## ADDED Requirements
+
+### Requirement: Go y CGO
+La imagen `github-runner` DEBE (MUST) incluir Go con `GOTOOLCHAIN=local` y el toolchain de C/C++ necesario para CGO, de modo que `go test -race` funcione sin instalar nada durante el job.
+
+#### Scenario: Prueba con detector de carreras
+- **WHEN** un job ejecuta `go test -race ./...` en un módulo con código CGO
+- **THEN** compila y se ejecuta sin descargar un toolchain ni instalar paquetes
+
+#### Scenario: Versión de Go
+- **WHEN** un job ejecuta `go version`
+- **THEN** responde la versión de la imagen oficial de Go usada para compilar gitleaks
+
+### Requirement: PostgreSQL para tests
+`start-postgres` DEBE (MUST) arrancar PostgreSQL 17 como el usuario `runner` en 127.0.0.1:5432 con la base de datos y el usuario de `PG_DATABASE`, `PG_USERNAME` y `PG_PASSWORD`, con datos en `$RUNNER_TEMP` y autenticación por contraseña.
+
+#### Scenario: Tests con PostgreSQL
+- **WHEN** un job ejecuta `start-postgres` y después los tests
+- **THEN** los tests conectan a 127.0.0.1:5432 con esas credenciales
+
+#### Scenario: Datos efímeros
+- **WHEN** el job termina
+- **THEN** los datos desaparecen con el contenedor
