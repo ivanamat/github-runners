@@ -19,6 +19,9 @@ ARG SEMGREP_VERSION=1.188.0
 # Versiones de Playwright que usan los repos, de menor a mayor: cada una necesita su Chromium (R-20, R-21).
 ARG PLAYWRIGHT_VERSIONS="1.66.1"
 ARG GH_VERSION=2.106.1
+ARG POSTGRES_MAJOR=17
+# Huella de la clave del repositorio PGDG (apt.postgresql.org) según postgresql.org (R-23).
+ARG PGDG_FINGERPRINT=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
 ARG ACTIONLINT_VERSION=1.7.12
 # Huella de la clave del PPA ondrej/php según Launchpad (R-17).
 ARG ONDREJ_PHP_FINGERPRINT=B8DC7E53946656EFBCE4C1DD71DAEAAB4AD4CAB6
@@ -32,8 +35,21 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl git jq unzip zip rsync xz-utils gnupg libatomic1 python3 python3-venv \
-      mariadb-server mariadb-client shellcheck minisign \
+      mariadb-server mariadb-client shellcheck minisign build-essential pkg-config \
  && rm -rf /var/lib/apt/lists/*
+
+# PostgreSQL del repositorio oficial PGDG (Ubuntu 24.04 solo trae la 16). La clave se comprueba por su huella y
+# solo vale para ese repositorio (signed-by). Sin clúster por defecto: start-postgres hace initdb en cada job (R-23).
+RUN curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/pgdg.asc \
+ && gpg --batch --show-keys --with-colons /tmp/pgdg.asc | awk -F: '$1=="fpr"{print $10; exit}' | grep -qx "$PGDG_FINGERPRINT" \
+ && gpg --batch --dearmor -o /usr/share/keyrings/pgdg.gpg /tmp/pgdg.asc && rm /tmp/pgdg.asc \
+ && echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+      > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && mkdir -p /etc/postgresql-common && echo "create_main_cluster = false" > /etc/postgresql-common/createcluster.conf \
+ && apt-get install -y --no-install-recommends "postgresql-${POSTGRES_MAJOR}" "postgresql-client-${POSTGRES_MAJOR}" \
+ && rm -rf /var/lib/apt/lists/* \
+ && "/usr/lib/postgresql/${POSTGRES_MAJOR}/bin/postgres" --version | grep -q " ${POSTGRES_MAJOR}\\."
 
 # PHP 8.4 con las extensiones de Laravel, del PPA ondrej/php (Ubuntu 24.04 solo trae 8.3). La clave
 # se comprueba por su huella y solo vale para ese repositorio (signed-by), R-17.
@@ -113,11 +129,17 @@ RUN rm -f /etc/sudoers.d/* \
  && rm -rf /var/lib/apt/lists/* \
  && if command -v sudo; then echo "sudo sigue instalado" >&2; exit 1; fi
 
+# Go (de la etapa de gitleaks, la misma imagen oficial fijada por digest). GOTOOLCHAIN=local: ningún job descarga toolchains (R-22).
+COPY --from=gitleaks /usr/local/go /usr/local/go
+
 COPY start-mariadb /usr/local/bin/start-mariadb
-RUN chmod 755 /usr/local/bin/start-mariadb
+COPY start-postgres /usr/local/bin/start-postgres
+RUN chmod 755 /usr/local/bin/start-mariadb /usr/local/bin/start-postgres
 
 ENV CHROME_PATH=/usr/local/bin/chrome \
-    NODE_OPTIONS=--max-old-space-size=4096
+    NODE_OPTIONS=--max-old-space-size=4096 \
+    GOTOOLCHAIN=local \
+    PATH=/usr/local/go/bin:/usr/lib/postgresql/${POSTGRES_MAJOR}/bin:${PATH}
 USER runner
 WORKDIR /home/runner
 LABEL org.opencontainers.image.source="https://github.com/ivanamat/github-runners" \

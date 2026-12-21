@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Arranca PostgreSQL como el usuario runner (sin root ni Docker) para los tests de un job (R-23).
+#
+#   start-postgres           usa PG_DATABASE, PG_USERNAME y PG_PASSWORD (por defecto: app_test, app, app)
+#
+# Escucha en 127.0.0.1:5432 con autenticación scram-sha-256. Los datos viven en $RUNNER_TEMP y
+# desaparecen con el contenedor. Cadena de conexión:
+#   postgres://$PG_USERNAME:$PG_PASSWORD@127.0.0.1:5432/$PG_DATABASE
+set -euo pipefail
+PG_DATABASE=${PG_DATABASE:-app_test}
+PG_USERNAME=${PG_USERNAME:-app}
+PG_PASSWORD=${PG_PASSWORD:-app}
+base="${RUNNER_TEMP:-/tmp}/postgres"
+data="$base/data"
+mkdir -p "$base"
+if [[ ! -f "$data/PG_VERSION" ]]; then
+  pwfile=$(mktemp)
+  printf '%s' "$PG_PASSWORD" > "$pwfile"
+  initdb --pgdata="$data" --username="$PG_USERNAME" --pwfile="$pwfile" \
+    --auth-local=scram-sha-256 --auth-host=scram-sha-256 --encoding=UTF8 --locale=C.UTF-8 > "$base/initdb.log" 2>&1 \
+    || { cat "$base/initdb.log" >&2; rm -f "$pwfile"; exit 1; }
+  rm -f "$pwfile"
+fi
+pg_ctl --pgdata="$data" --log="$base/postgres.log" --wait --timeout=60 \
+  -o "-c listen_addresses=127.0.0.1 -c port=5432 -c unix_socket_directories=$base -c fsync=off -c synchronous_commit=off" \
+  start > /dev/null || { cat "$base/postgres.log" >&2; exit 1; }
+export PGPASSWORD="$PG_PASSWORD"
+psql -h 127.0.0.1 -U "$PG_USERNAME" -d postgres -v ON_ERROR_STOP=1 -tAc \
+  "SELECT 1 FROM pg_database WHERE datname = '${PG_DATABASE}'" | grep -q 1 \
+  || createdb -h 127.0.0.1 -U "$PG_USERNAME" "$PG_DATABASE"
+echo "PostgreSQL lista en 127.0.0.1:5432 (base de datos ${PG_DATABASE})"

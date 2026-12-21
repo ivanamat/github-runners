@@ -4,7 +4,8 @@ Runners autoalojados y **efímeros** de GitHub Actions para los repositorios pri
 con **autoescalado** sobre Docker Swarm (Portainer).
 
 - **`ghcr.io/ivanamat/github-runner`**: imagen oficial del runner de GitHub (Ubuntu 24.04) con PHP 8.4,
-  Composer, Node.js, MariaDB, Chromium (Playwright), Trivy, gitleaks, Semgrep, ShellCheck, minisign y GitHub CLI.
+  Composer, Node.js, Go (con CGO y `-race`), MariaDB, PostgreSQL 17, Chromium (Playwright), Trivy, gitleaks, Semgrep,
+  ShellCheck, minisign y GitHub CLI.
   Sin `sudo`: los jobs no pueden ser root.
 - **`ghcr.io/ivanamat/github-runner-autoscaler`**: cada 15 s mira los jobs en cola que piden la
   etiqueta `amat` y crea un runner por job con un registro **JIT** de un solo uso. El contenedor se
@@ -33,6 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@<sha>
       - run: start-mariadb   # MariaDB en 127.0.0.1:3306 (DB_DATABASE, DB_USERNAME, DB_PASSWORD)
+      - run: start-postgres  # PostgreSQL en 127.0.0.1:5432 (PG_DATABASE, PG_USERNAME, PG_PASSWORD)
       - run: composer install && vendor/bin/pest
 ```
 

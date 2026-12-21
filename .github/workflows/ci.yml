@@ -111,7 +111,15 @@ jobs:
             [ "$(readlink -f "$CHROME_PATH")" = "$last" ] && echo "chromium ok"
             ! command -v sudo
             export RUNNER_TEMP=$(mktemp -d); start-mariadb
-            mariadb -h 127.0.0.1 -u tech -ptech tech_test -e "select 1" >/dev/null && echo "mariadb ok"'
+            mariadb -h 127.0.0.1 -u tech -ptech tech_test -e "select 1" >/dev/null && echo "mariadb ok"
+            # Go y CGO con el detector de carreras (R-22).
+            go version | grep -q "^go version go1\." && gcc --version | head -1
+            d=$(mktemp -d); cd "$d"; printf "module smoke\ngo 1.27\n" > go.mod
+            printf "package main\n/*\nint one(void){return 1;}\n*/\nimport \"C\"\nfunc main(){ if C.one() != 1 { panic(0) } }\n" > main.go
+            go run -race . && echo "go cgo race ok"
+            # PostgreSQL 17 local para tests (R-23).
+            PG_DATABASE=smoke PG_USERNAME=smoke PG_PASSWORD=smoke start-postgres
+            PGPASSWORD=smoke psql -h 127.0.0.1 -U smoke -d smoke -tAc "select version()" | grep -q "PostgreSQL 17\." && echo "postgres ok"'
       - name: Trivy (vulnerabilidades críticas con corrección disponible)
         env:
           IMAGE: ci/${{ matrix.image }}:test
